@@ -1,48 +1,57 @@
 # The Pranav Experience
 ## A Journey of Curiosity, Knowledge and Creation
 
-An interactive 3D story-world that introduces Pranav Patil through exploration, quests, conversations and puzzles.
+An interactive, browser-based 3D story world introducing Pranav Patil through exploration, chapter discoveries, a central values puzzle and a project archive.
 
-### Current build
-The first playable foundation is a browser-based Three.js experience:
-- Third-person exploration in a stylised Pune-inspired central plaza.
-- Six discoverable chapter portals: Beginning, Academy, Curiosity, Research & Innovation, Heritage Archives, and The Future.
-- Keyboard movement (WASD / arrow keys), mouse camera orbit, touch-friendly on-screen controls.
-- Interactable chapter markers, journal entries, discovery progress and a guided opening quest.
-- A logic puzzle that unlocks the Research & Innovation chapter.
-- Profile and project stories based on the creator's supplied biography and GitHub repositories.
+### First playable build
+- Third-person exploration in a stylised Pune-inspired architectural plaza.
+- Seven story chapters: The Beginning, The Academy, The Curiosity Centre, Research & Innovation, The Heritage Archives, The Principles Archive, and The Future.
+- Keyboard and touch movement, mouse camera orbit, proximity-based interactions and simple collision boundaries.
+- A central Archive monument that becomes interactive after four of the six open chapters are discovered.
+- An ethics and empathy reflection puzzle that unlocks The Future.
+- A project notebook with descriptions, maturity labels and links to the GitHub repositories.
+- An explorer's journal with chapter and puzzle progress.
+- Browser-local progress saving with validation of saved data.
+- Reduced rendering while the intro screen or story panels are open.
 
 ### Run locally
-Use a local static server (ES modules require HTTP):
+Node.js 20+ is recommended for the checks. No package installation is required for the game itself.
+
 ```bash
 python -m http.server 8000
 ```
-Open http://localhost:8000. Three.js is loaded from jsDelivr, so an internet connection is required.
+
+Open http://localhost:8000. The Three.js module is loaded from jsDelivr, and Google Fonts load from Google Fonts, so those enhancements require internet access. The game uses ES modules and must be served over HTTP rather than opened directly as a `file://` URL.
 
 ### Controls
-- WASD / arrow keys: move
-- Mouse drag: orbit camera
-- E: interact with the nearest discovery
-- Escape: close the current panel
+- **WASD / arrow keys:** move
+- **Mouse or touch drag on the 3D view:** rotate camera
+- **E:** interact with a nearby chapter or archive
+- **Journal button:** view discoveries and progress
+- **Escape:** close story panels
+- **Touch controls:** use the on-screen directional pad on small screens
+
+### Validate
+```bash
+npm run check
+```
+
+This runs JavaScript syntax checks and progression unit tests.
 
 ### Technology
-- Three.js (loaded as an ES module from a CDN)
+- Three.js 0.170 (ES module from jsDelivr)
 - Vanilla JavaScript, HTML and CSS
-- No backend or build step required for this first prototype
+- Node's built-in test runner
+- No backend or build step required
 
-### Project principles
-This is a personal story experience, not a conventional résumé. The game distinguishes current prototypes, research experiments, proposals and long-term ambitions. It should remain honest about project maturity and preserve the creator's emphasis on curiosity, research, ethics, empathy and contributing to India's future.
+### Game integrity
+The project distinguishes prototypes, research experiments, conceptual proposals and longer-term ambitions. The game should never describe an unimplemented research concept as a validated system. Historical content should distinguish evidence, scholarly interpretation and unanswered questions.
 
-### Next development
-Potential next upgrades include detailed chapter-specific environments, character animation, audio, accessibility settings, saved progress, more substantial puzzles and a deployable static hosting workflow.
+### Publishing with GitHub Pages
+The repository has a syntax-validation workflow. To publish the static site, enable GitHub Pages in **Settings → Pages**, then choose **Deploy from a branch**, branch `main`, folder `/(root)`, and save.
 
-
-### Publish with GitHub Pages
-The GitHub Actions workflow validates JavaScript syntax. The connected GitHub integration cannot enable Pages in repository settings, so enable it once manually:
-1. Open **Settings → Pages** in this repository.
-2. Under **Build and deployment**, choose **Deploy from a branch**.
-3. Select branch **main** and folder **/(root)**, then save.
-4. Wait for GitHub Pages to publish the site.
-
-The expected project URL is:
+Expected address:
 https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosity-Knowledge-and-Creation/
+
+### Current limitations
+This is an early procedural 3D prototype, not a finished commercial game. It currently uses geometric character and environment models, one reflection puzzle, a single hub environment and no music or voice acting. Three.js and font assets are delivered by third-party CDNs. The next meaningful upgrade is bespoke chapter environments, polished character animation, richer quest design, accessible settings and actual browser/device playtesting.
