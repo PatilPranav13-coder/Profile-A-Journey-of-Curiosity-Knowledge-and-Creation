@@ -291,7 +291,7 @@ function updatePlayer(delta){
 
 function updateCamera(delta){
   const distance=8.7,height=3.6;
-  const desired=new THREE.Vector3(player.position.x+Math.sin(yaw)*distance,player.position.y+height+pitch*3,player.position.z+Math.cos(yaw)*distance);
+  const desired=new THREE.Vector3(player.position.x-Math.sin(yaw)*distance,player.position.y+height+pitch*3,player.position.z-Math.cos(yaw)*distance);
   camera.position.lerp(desired,1-Math.pow(.001,delta));
   cameraTarget.set(player.position.x,player.position.y+1.25,player.position.z);
   camera.lookAt(cameraTarget);
@@ -299,7 +299,7 @@ function updateCamera(delta){
 function animate(){
   requestAnimationFrame(animate);if(!renderer||!scene)return;
   const delta=Math.min(clock.getDelta(),.045);
-  if(started){updatePlayer(delta);updateCamera(delta);}
+  if(started){const panelOpen=!$("storyPanel").hidden||!$("puzzlePanel").hidden||!$("journalPanel").hidden;if(!panelOpen)updatePlayer(delta);updateCamera(delta);}
   const t=clock.elapsedTime;
   scene.children.forEach(o=>{if(o.userData.chapterId){o.position.y=3.9+Math.sin(t*1.5+o.id)*.12;}});
   renderer.render(scene,camera);
@@ -309,7 +309,7 @@ function bindControls(){
   window.addEventListener("keydown",e=>{
     if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();
     keys[e.code]=true;
-    if(e.code==="KeyE"&&!e.repeat){if(!$("storyPanel").hidden||!$("puzzlePanel").hidden)return;interact();}
+    if(e.code==="KeyE"&&!e.repeat){if(!$("storyPanel").hidden||!$("puzzlePanel").hidden||!$("journalPanel").hidden)return;interact();}
     if(e.code==="Escape")closePanels();
   });
   window.addEventListener("keyup",e=>{keys[e.code]=false;});
