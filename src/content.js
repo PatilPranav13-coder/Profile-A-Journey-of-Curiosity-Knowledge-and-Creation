@@ -93,8 +93,9 @@ export const projects = [
     url: owner + "Medha"
   },
   {
-    name: "Satellite Conjunction AI Lab", kind: "Space research & machine learning", status: "Exploratory experiments",
+    name: "Satellite Conjunction AI Lab", kind: "Space research & machine learning", status: "Exploratory experiments · Private repository",
     description: "Investigates whether machine learning can forecast satellite conjunction risk from sequential orbital tracking data. Initial tests improved average prediction error over a persistence baseline, while high-risk ranking remains an open challenge.",
+    access: "private",
     url: owner + "satellite-conjunction-ai-lab"
   },
   {
