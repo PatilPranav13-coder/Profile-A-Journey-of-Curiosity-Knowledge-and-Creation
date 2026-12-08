@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { chapters, projects } from "./content.js";
 import {
-  CHAPTER_IDS,
   DISCOVERY_GOAL,
   normaliseProgress,
   getJourneyStatus,
@@ -24,14 +23,14 @@ let started = false, solvingPuzzle = false;
 
 const moveVector = new THREE.Vector3();
 const cameraTarget = new THREE.Vector3();
-const upVector = new THREE.Vector3(0, 1, 0);
 const clockStep = new THREE.Clock();
 
 function readSavedProgress() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return { discovered: new Set(), puzzleSolved: false };
-    const progress = normaliseProgress(JSON.parse(raw));\n    return progress;
+    const progress = normaliseProgress(JSON.parse(raw));
+    return progress;
   } catch (error) {
     console.warn("Saved progress could not be read. Starting a new journey.", error);
     return { discovered: new Set(), puzzleSolved: false };
