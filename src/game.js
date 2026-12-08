@@ -27,7 +27,7 @@ const clockStep = new THREE.Clock();
 
 function readSavedProgress() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return { discovered: new Set(), puzzleSolved: false };
     const progress = normaliseProgress(JSON.parse(raw));
     return progress;
@@ -400,9 +400,13 @@ function updateProgress() {
   if (status.isComplete) {
     $("questTitle").textContent = "A journey, still unfolding";
     $("questDescription").textContent = "You have explored every chapter. The next one belongs to the future.";
-  } else if (status.futureUnlocked) {
+  } else if (status.futureUnlocked && !discovered.has("future")) {
     $("questTitle").textContent = "The final chapter is open";
     $("questDescription").textContent = "Find The Future pavilion and discover the vision ahead.";
+  } else if (status.futureUnlocked && !status.isComplete) {
+    const remaining = Math.max(0, status.totalChapters - status.totalDiscovered);
+    $("questTitle").textContent = "Keep exploring";
+    $("questDescription").textContent = "The Future is part of the journey, not its end. Discover " + remaining + " remaining chapter(s) to complete the story.";
   } else if (status.canOpenArchivePuzzle) {
     $("questTitle").textContent = "Return to the central archive";
     $("questDescription").textContent = "You have found enough chapters. Visit the monument at the centre and reflect on the principle that guides this journey.";
