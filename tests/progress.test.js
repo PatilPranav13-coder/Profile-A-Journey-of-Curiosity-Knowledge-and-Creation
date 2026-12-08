@@ -67,3 +67,14 @@ test("unlocking the future is not the same as completing every chapter", () => {
   assert.equal(status.futureUnlocked, true);
   assert.equal(status.isComplete, false);
 });
+
+
+test("legacy save key migration normalises old-version progress", () => {
+  const legacySave = {
+    discovered: ["beginning", "academy", "curiosity", "research"],
+    puzzleSolved: false
+  };
+  const migrated = normaliseProgress(legacySave);
+  assert.deepEqual([...migrated.discovered], legacySave.discovered);
+  assert.equal(migrated.puzzleSolved, false);
+});
