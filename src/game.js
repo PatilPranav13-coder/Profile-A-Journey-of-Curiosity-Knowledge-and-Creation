@@ -9,7 +9,7 @@ import {
 } from "./progress.js";
 
 const $ = (id) => document.getElementById(id);
-const SAVE_KEY = "pranav-experience-progress-v2";
+const SAVE_KEY = "pranav-experience-progress-v2";\nconst LEGACY_SAVE_KEY = "pranav-experience-progress-v1";
 const WORLD_RADIUS = 37;
 const INTERACTION_RANGE = 5.5;
 const PLAYER_SPEED = 7;
@@ -30,7 +30,7 @@ function readSavedProgress() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return { discovered: new Set(), puzzleSolved: false };
-    return normaliseProgress(JSON.parse(raw));
+    const progress = normaliseProgress(JSON.parse(raw));\n    return progress;
   } catch (error) {
     console.warn("Saved progress could not be read. Starting a new journey.", error);
     return { discovered: new Set(), puzzleSolved: false };
