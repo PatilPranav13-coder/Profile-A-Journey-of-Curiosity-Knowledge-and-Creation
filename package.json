@@ -1,10 +1,10 @@
 {
   "name": "the-pranav-experience",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "An interactive 3D story journey through curiosity, knowledge and creation.",
   "scripts": {
     "check": "node --check src/game.js && node --check src/content.js && node --check src/progress.js && node --test"
   }
-}\n
+}
