@@ -19,7 +19,7 @@ let scene, camera, renderer, clock, player, playerRig, leftLeg, rightLeg, leftAr
 let markerObjects = [], interactive = [], keys = Object.create(null), discovered = new Set();
 let puzzleSolved = false, activeInteractable = null, yaw = 0, pitch = 0.2;
 let dragging = false, lastPointer = { x: 0, y: 0 }, rafId = 0, toastTimer = 0;
-let started = false, solvingPuzzle = false, lastFrameTime = 0;
+let started = false, solvingPuzzle = false;
 
 const moveVector = new THREE.Vector3();
 const cameraTarget = new THREE.Vector3();
@@ -392,10 +392,9 @@ function showToast(message) {
 
 function updateProgress() {
   const status = getJourneyStatus(discovered, puzzleSolved);
-  const percent = status.isComplete ? 100 :
-    Math.min(100, Math.round(status.nonFinalCount / DISCOVERY_GOAL * 100));
+  const percent = Math.round(status.totalDiscovered / status.totalChapters * 100);
   $("progressBar").style.width = percent + "%";
-  $("progressText").textContent = status.nonFinalCount + " / " + DISCOVERY_GOAL + " CHAPTERS";
+  $("progressText").textContent = status.totalDiscovered + " / " + status.totalChapters + " CHAPTERS";
   $("progressPercent").textContent = percent + "%";
 
   if (status.isComplete) {
