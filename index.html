@@ -56,22 +56,22 @@
         <div class="quest-title" id="questTitle">A curious beginning</div>
         <p id="questDescription">Explore the plaza and discover three chapters of this story.</p>
         <div class="progress-track"><span id="progressBar"></span></div>
-        <div class="progress-caption"><span id="progressText">0 / 3 DISCOVERED</span><span id="progressPercent">0%</span></div>
+        <div class="progress-caption"><span id="progressText">0 / 4 CHAPTERS</span><span id="progressPercent">0%</span></div>
       </aside>
 
       <div class="crosshair" aria-hidden="true"><span></span></div>
-      <div id="nearbyHint" class="nearby-hint" hidden><span class="keycap">E</span><span id="nearbyText">Explore chapter</span></div>
-      <div class="controls-note"><span>W A S D</span> MOVE <i>·</i> <span>DRAG</span> LOOK <i>·</i> <span>E</span> DISCOVER</div>
+      <div id="nearbyHint" class="nearby-hint" aria-live="polite" hidden><span class="keycap">E</span><span id="nearbyText">Explore chapter</span></div>
+      <div class="controls-note"><span>W A S D</span> MOVE <i>·</i> <span>DRAG</span> LOOK <i>·</i> <span>E</span> INTERACT <i>·</i> <span>J</span> JOURNAL</div>
 
       <div class="touch-controls" id="touchControls" aria-label="Movement controls">
         <button data-move="forward" aria-label="Move forward">↑</button>
         <div><button data-move="left" aria-label="Move left">←</button><button data-move="back" aria-label="Move backward">↓</button><button data-move="right" aria-label="Move right">→</button></div>
       </div>
 
-      <button id="interactButton" class="interact-button" hidden><span class="keycap">E</span> <span>INTERACT</span> <b>↗</b></button>
-      <button id="puzzleButton" class="puzzle-button" hidden>THE ARCHIVE PUZZLE <span>↗</span></button>
+      <button id="interactButton" class="interact-button" aria-label="Discover the nearby chapter" hidden><span class="keycap">E</span> <span id="interactLabel">DISCOVER CHAPTER</span> <b>↗</b></button>
+      <button id="puzzleButton" class="puzzle-button" aria-label="Open the central archive reflection" hidden>OPEN THE ARCHIVE <span>↗</span></button>
 
-      <div class="discovery-toast" id="discoveryToast" hidden></div>
+      <div class="discovery-toast" id="discoveryToast" role="status" aria-live="polite" hidden></div>
       <div class="screen-vignette" aria-hidden="true"></div>
     </section>
 
@@ -118,7 +118,7 @@
     </section>
 
     <div id="loading" class="loading-screen"><div class="loading-mark">P.</div><div class="loading-line"><span></span></div><p>PREPARING YOUR WORLD</p></div>
-    <div id="errorMessage" class="error-message" hidden> The 3D world could not be loaded. Please check your internet connection and refresh the page.</div>
+    <div id="errorMessage" class="error-message" hidden> The 3D world could not be loaded. Check your internet connection, confirm WebGL is enabled, and refresh the page.</div>
   </main>
   <script type="module" src="./src/game.js"></script>
 </body>
