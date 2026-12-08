@@ -234,12 +234,17 @@ function createPavilion(chapter, index) {
 
   cylinder(group, 0, 0.15, 0, 4.15, 4.15, 0.3, shadow, 48);
   cylinder(group, 0, 0.34, 0, 3.65, 3.65, 0.12, stone, 48);
-  box(group, 0, 1.5, 0, 4.7, 2.25, 3.2, stone);
-  box(group, 0, 1.25, 1.63, 1.25, 1.75, 0.1, dark);
+  // Leave a real doorway in the front wall so the pavilion can be entered.
+  box(group, -2.23, 1.5, 0, 0.24, 2.25, 3.2, stone);
+  box(group, 2.23, 1.5, 0, 0.24, 2.25, 3.2, stone);
+  box(group, 0, 1.5, -1.48, 4.7, 2.25, 0.24, stone);
+  box(group, -1.55, 1.5, 1.48, 1.6, 2.25, 0.24, stone);
+  box(group, 1.55, 1.5, 1.48, 1.6, 2.25, 0.24, stone);
+  box(group, 0, 2.55, 1.48, 1.5, 0.3, 0.24, accent);
 
-  for (const xPos of [-1.22, 1.22]) {
-    cylinder(group, xPos, 1.35, 1.72, 0.14, 0.14, 1.95, accent, 12);
-    cylinder(group, xPos, 2.35, 1.72, 0.24, 0.24, 0.14, accent, 12);
+  for (const xPos of [-0.82, 0.82]) {
+    cylinder(group, xPos, 1.35, 1.62, 0.13, 0.13, 1.95, accent, 12);
+    cylinder(group, xPos, 2.35, 1.62, 0.21, 0.21, 0.14, accent, 12);
   }
 
   box(group, 0, 2.67, 0, 5.05, 0.2, 3.5, accent);
@@ -271,13 +276,14 @@ function createPavilion(chapter, index) {
   light.position.set(0, 2, 2.6);
   group.add(light);
 
-  const interactionPosition = group.localToWorld(new THREE.Vector3(0, 0, 5.05));
+  const interactionPosition = group.localToWorld(new THREE.Vector3(0, 0, 2.65));
   markerObjects.push({ chapter, group, beacon, portal, light });
   interactive.push({
     type: "chapter",
     id: chapter.id,
     position: new THREE.Vector3(interactionPosition.x, 0, interactionPosition.z),
     center: new THREE.Vector3(x, 0, z),
+    group,
     object: beacon,
     chapter
   });
@@ -444,13 +450,19 @@ function createProjectCards(container) {
     const description = document.createElement("p");
     description.textContent = project.description;
 
-    const link = document.createElement("a");
-    link.href = project.url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "Explore repository ↗";
+    const action = document.createElement(project.access === "private" ? "span" : "a");
+    if (project.access === "private") {
+      action.className = "project-private";
+      action.textContent = "Private repository";
+      action.title = "This project repository is not publicly accessible.";
+    } else {
+      action.href = project.url;
+      action.target = "_blank";
+      action.rel = "noopener noreferrer";
+      action.textContent = "Explore repository ↗";
+    }
 
-    card.append(kind, title, status, description, link);
+    card.append(kind, title, status, description, action);
     grid.appendChild(card);
   });
 
@@ -532,6 +544,7 @@ function openChapter(id) {
 
 function clearPuzzleFeedback() {
   $("puzzleFeedback").textContent = "";
+  $("puzzlePanel").querySelector(".panel-close").disabled = false;
   document.querySelectorAll(".puzzle-option").forEach((button) => {
     button.disabled = false;
   });
@@ -565,6 +578,7 @@ function answerPuzzle(answer) {
   document.querySelectorAll(".puzzle-option").forEach((button) => {
     button.disabled = true;
   });
+  $("puzzlePanel").querySelector(".panel-close").disabled = true;
   feedback.textContent = "Correct. Principles give achievement its meaning. The final chapter is now open.";
 
   window.setTimeout(() => {
@@ -613,6 +627,7 @@ function openJournal() {
 }
 
 function closePanels() {
+  if (solvingPuzzle) return;
   const wasOpen = anyPanelOpen();
   $("storyPanel").hidden = true;
   $("puzzlePanel").hidden = true;
@@ -662,20 +677,45 @@ function interact() {
 }
 
 function resolveCollisions(position) {
+  // Resolve against the actual pavilion wall segments in each pavilion's local space.
   for (const item of interactive) {
-    if (item.type !== "chapter") continue;
-    const offsetX = position.x - item.center.x;
-    const offsetZ = position.z - item.center.z;
-    const distance = Math.hypot(offsetX, offsetZ);
-    const minimumDistance = 4.1 + PLAYER_BODY_RADIUS;
+    if (item.type !== "chapter" || !item.group) continue;
 
-    if (distance < minimumDistance && distance > 0.001) {
-      const correction = minimumDistance / distance;
-      position.x = item.center.x + offsetX * correction;
-      position.z = item.center.z + offsetZ * correction;
+    const rotation = item.group.rotation.y;
+    const cosine = Math.cos(rotation);
+    const sine = Math.sin(rotation);
+    const worldX = position.x - item.center.x;
+    const worldZ = position.z - item.center.z;
+    let localX = worldX * cosine - worldZ * sine;
+    let localZ = worldX * sine + worldZ * cosine;
+
+    const walls = [
+      { x: -2.23, z: 0, halfWidth: 0.12, halfDepth: 1.6 },
+      { x: 2.23, z: 0, halfWidth: 0.12, halfDepth: 1.6 },
+      { x: 0, z: -1.48, halfWidth: 2.35, halfDepth: 0.12 },
+      { x: -1.55, z: 1.48, halfWidth: 0.8, halfDepth: 0.12 },
+      { x: 1.55, z: 1.48, halfWidth: 0.8, halfDepth: 0.12 }
+    ];
+
+    for (const wall of walls) {
+      const dx = localX - wall.x;
+      const dz = localZ - wall.z;
+      const overlapX = wall.halfWidth + PLAYER_BODY_RADIUS - Math.abs(dx);
+      const overlapZ = wall.halfDepth + PLAYER_BODY_RADIUS - Math.abs(dz);
+      if (overlapX <= 0 || overlapZ <= 0) continue;
+
+      if (overlapX < overlapZ) {
+        localX += (dx < 0 ? -1 : 1) * overlapX;
+      } else {
+        localZ += (dz < 0 ? -1 : 1) * overlapZ;
+      }
     }
+
+    position.x = item.center.x + localX * cosine + localZ * sine;
+    position.z = item.center.z - localX * sine + localZ * cosine;
   }
 
+  // Keep the player outside the central reflecting pool, but not behind its archive plaque.
   const monumentDistance = Math.hypot(position.x, position.z);
   const minimumMonumentDistance = 3.45 + PLAYER_BODY_RADIUS;
   if (monumentDistance < minimumMonumentDistance && monumentDistance > 0.001) {
