@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101d2b">
+  <meta name="description" content="Explore the world of Pranav Patil through an interactive 3D journey of curiosity, knowledge and creation.">
+  <title>The Pranav Experience — A Journey of Curiosity</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <main id="app">
+    <section id="intro" class="intro-screen">
+      <div class="intro-grain"></div>
+      <nav class="intro-nav">
+        <a class="brand" href="#" aria-label="The Pranav Experience home"><span class="brand-mark">P.</span><span>THE PRANAV EXPERIENCE</span></a>
+        <span class="nav-note">AN INTERACTIVE PERSONAL STORY</span>
+      </nav>
+      <div class="intro-content">
+        <div class="eyebrow"><span class="eyebrow-line"></span> PUNE, INDIA <span class="eyebrow-dot">•</span> A DIGITAL EXPLORATION</div>
+        <h1>A journey of<br><em>curiosity,</em> knowledge<br>and creation.</h1>
+        <p class="intro-copy">Every interest begins with a question. Every project begins with an idea. Step inside a world shaped by the things I love to explore, understand and build.</p>
+        <div class="intro-actions">
+          <button id="startButton" class="button button-primary">Enter the experience <span aria-hidden="true">↗</span></button>
+          <span class="intro-meta">A SHORT EXPLORATION · 3D STORY WORLD</span>
+        </div>
+      </div>
+      <div class="intro-art" aria-hidden="true">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="art-sun"></div>
+        <div class="art-building art-building-back"></div>
+        <div class="art-building art-building-front"></div>
+        <div class="art-pillar"></div>
+        <div class="art-glow"></div>
+        <div class="art-caption">01 / THE BEGINNING</div>
+      </div>
+      <footer class="intro-footer"><span>DESIGNED AS A JOURNEY, NOT A RÉSUMÉ</span><span>SCROLL LESS. EXPLORE MORE. <b>↗</b></span></footer>
+    </section>
+
+    <section id="game" class="game-screen" aria-label="Interactive 3D game" hidden>
+      <div id="scene" class="scene"></div>
+      <header class="game-topbar">
+        <a class="game-brand" href="#" id="homeButton"><span class="brand-mark">P.</span><span>THE PRANAV EXPERIENCE</span></a>
+        <div class="world-label"><span class="live-dot"></span><span id="locationName">THE CITY OF CURIOSITY</span></div>
+        <button class="icon-button" id="journalButton" aria-label="Open journal" title="Journal">☷</button>
+      </header>
+
+      <aside class="quest-card">
+        <div class="card-kicker"><span class="live-dot"></span> YOUR JOURNEY</div>
+        <div class="quest-title" id="questTitle">A curious beginning</div>
+        <p id="questDescription">Explore the plaza and discover three chapters of this story.</p>
+        <div class="progress-track"><span id="progressBar"></span></div>
+        <div class="progress-caption"><span id="progressText">0 / 3 DISCOVERED</span><span id="progressPercent">0%</span></div>
+      </aside>
+
+      <div class="crosshair" aria-hidden="true"><span></span></div>
+      <div id="nearbyHint" class="nearby-hint" hidden><span class="keycap">E</span><span id="nearbyText">Explore chapter</span></div>
+      <div class="controls-note"><span>W A S D</span> MOVE <i>·</i> <span>DRAG</span> LOOK <i>·</i> <span>E</span> DISCOVER</div>
+
+      <div class="touch-controls" id="touchControls" aria-label="Movement controls">
+        <button data-move="forward" aria-label="Move forward">↑</button>
+        <div><button data-move="left" aria-label="Move left">←</button><button data-move="back" aria-label="Move backward">↓</button><button data-move="right" aria-label="Move right">→</button></div>
+      </div>
+
+      <button id="interactButton" class="interact-button" hidden><span class="keycap">E</span> <span>INTERACT</span> <b>↗</b></button>
+      <button id="puzzleButton" class="puzzle-button" hidden>THE ARCHIVE PUZZLE <span>↗</span></button>
+
+      <div class="discovery-toast" id="discoveryToast" hidden></div>
+      <div class="screen-vignette" aria-hidden="true"></div>
+    </section>
+
+    <section id="storyPanel" class="story-panel" hidden aria-modal="true" role="dialog" aria-labelledby="panelTitle">
+      <div class="panel-backdrop" data-close="true"></div>
+      <article class="panel-card">
+        <button class="panel-close" data-close="true" aria-label="Close panel">×</button>
+        <div class="panel-index" id="panelIndex">CHAPTER 01</div>
+        <div class="panel-category" id="panelCategory">THE BEGINNING</div>
+        <h2 id="panelTitle">Where the story begins</h2>
+        <div class="panel-divider"></div>
+        <div id="panelBody" class="panel-body"></div>
+        <div id="panelLinks" class="panel-links"></div>
+        <div class="panel-footer"><span id="panelFootnote">A CHAPTER IN AN ONGOING JOURNEY</span><button id="continueButton" class="button button-primary">Continue exploring <span>→</span></button></div>
+      </article>
+    </section>
+
+    <section id="puzzlePanel" class="story-panel" hidden aria-modal="true" role="dialog" aria-labelledby="puzzleTitle">
+      <div class="panel-backdrop" data-close="true"></div>
+      <article class="panel-card puzzle-card">
+        <button class="panel-close" data-close="true" aria-label="Close puzzle">×</button>
+        <div class="panel-index">THE ARCHIVE · REFLECTION 01</div>
+        <div class="panel-category">A QUESTION OF PRINCIPLE</div>
+        <h2 id="puzzleTitle">What should never be traded for success?</h2>
+        <p class="puzzle-intro">Every path leads somewhere. The principles behind the choices determine whether the destination is worth reaching.</p>
+        <div class="puzzle-options">
+          <button class="puzzle-option" data-answer="recognition"><span>A</span> Recognition and reputation</button>
+          <button class="puzzle-option" data-answer="speed"><span>B</span> Speed and convenience</button>
+          <button class="puzzle-option" data-answer="integrity"><span>C</span> Ethics and empathy</button>
+        </div>
+        <p id="puzzleFeedback" class="puzzle-feedback" aria-live="polite"></p>
+      </article>
+    </section>
+
+    <section id="journalPanel" class="story-panel" hidden aria-modal="true" role="dialog" aria-labelledby="journalTitle">
+      <div class="panel-backdrop" data-close="true"></div>
+      <article class="panel-card journal-card">
+        <button class="panel-close" data-close="true" aria-label="Close journal">×</button>
+        <div class="panel-index">FIELD NOTES · YOUR PROGRESS</div>
+        <div class="panel-category">THE EXPLORER'S JOURNAL</div>
+        <h2 id="journalTitle">What you've discovered</h2>
+        <div id="journalContent" class="journal-content"></div>
+      </article>
+    </section>
+
+    <div id="loading" class="loading-screen"><div class="loading-mark">P.</div><div class="loading-line"><span></span></div><p>PREPARING YOUR WORLD</p></div>
+    <div id="errorMessage" class="error-message" hidden> The 3D world could not be loaded. Please check your internet connection and refresh the page.</div>
+  </main>
+  <script type="module" src="./src/game.js"></script>
+</body>
+</html>
