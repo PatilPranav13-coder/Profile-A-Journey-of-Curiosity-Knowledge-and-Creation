@@ -207,15 +207,16 @@ function createArchiveMonument(gold, stone, water) {
   scene.add(marker);
   const pedestal = box(scene, 0, 0.85, 4.35, 1.05, 1.7, 0.62, stone);
   pedestal.rotation.y = 0;
-  const plaque = box(scene, 0, 1.0, 4.01, 0.72, 0.55, 0.08, gold);
+  // Put the bronze plaque on the side facing the approaching player.
+  const plaque = box(scene, 0, 1.0, 4.70, 0.72, 0.55, 0.08, gold);
   const label = makeLabel("THE ARCHIVE");
-  label.position.set(0, 2.5, 4.45);
+  label.position.set(0, 2.5, 4.55);
   scene.add(label);
 
   interactive.push({
     type: "archive",
     id: "archive",
-    position: new THREE.Vector3(0, 0, 4.4),
+    position: new THREE.Vector3(0, 0, 5.35),
     object: plaque
   });
 }
@@ -715,6 +716,21 @@ function resolveCollisions(position) {
     position.z = item.center.z - localX * sine + localZ * cosine;
   }
 
+  // The archive pedestal is a solid object, with its usable interaction point in front.
+  const archiveHalfWidth = 0.525 + PLAYER_BODY_RADIUS;
+  const archiveHalfDepth = 0.31 + PLAYER_BODY_RADIUS;
+  const archiveDx = position.x;
+  const archiveDz = position.z - 4.35;
+  const archiveOverlapX = archiveHalfWidth - Math.abs(archiveDx);
+  const archiveOverlapZ = archiveHalfDepth - Math.abs(archiveDz);
+  if (archiveOverlapX > 0 && archiveOverlapZ > 0) {
+    if (archiveOverlapX < archiveOverlapZ) {
+      position.x += (archiveDx < 0 ? -1 : 1) * archiveOverlapX;
+    } else {
+      position.z += (archiveDz < 0 ? -1 : 1) * archiveOverlapZ;
+    }
+  }
+
   // Keep the player outside the central reflecting pool, but not behind its archive plaque.
   const monumentDistance = Math.hypot(position.x, position.z);
   const minimumMonumentDistance = 3.45 + PLAYER_BODY_RADIUS;
@@ -850,6 +866,8 @@ function beginGame() {
 }
 
 function returnHome() {
+  // Do not unmount the world while the final puzzle transition is still resolving.
+  if (solvingPuzzle) return;
   started = false;
   closePanels();
   clearKeys();
