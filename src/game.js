@@ -158,7 +158,7 @@ function createPavilion(chapter,index){
   const portal=new THREE.Mesh(new THREE.TorusGeometry(1.12,.075,12,64),portalMat);portal.position.set(0,1.4,1.82);group.add(portal);
   const sigil=addMesh(group,new THREE.OctahedronGeometry(.35),portalMat,[0,3.9,0]);sigil.userData.chapterId=chapter.id;
   const label=makeLabel(chapter.name);label.position.set(0,5.35,0);group.add(label);
-  const light=new THREE.PointLight(chapter.color,chapter.locked&&!puzzleSolved?.4:1.15,9,2);light.position.set(0,2.0,2.6);group.add(light);
+  const light=new THREE.PointLight(chapter.color,chapter.locked && !puzzleSolved ? 0.4 : 1.15,9,2);light.position.set(0,2.0,2.6);group.add(light);
   group.userData.chapterId=chapter.id;
   markerObjects.push({chapter,group,beacon:sigil,portal,light});
   interactive.push({type:"chapter",id:chapter.id,position:new THREE.Vector3(x,0,z),object:sigil,chapter});
