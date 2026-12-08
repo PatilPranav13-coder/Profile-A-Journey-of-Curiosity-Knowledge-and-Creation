@@ -36,3 +36,7 @@ h1{font:500 clamp(46px,6.1vw,88px)/1.07 var(--display);letter-spacing:-.075em;ma
 .scene canvas{touch-action:none}
 @media(max-width:800px){.puzzle-button{bottom:128px;left:14px}.interact-button{bottom:27px;right:14px}}
 @media(max-width:520px){.puzzle-button{bottom:125px;left:13px}.interact-button{right:13px;bottom:22px}}
+
+.project-private{display:inline-flex;align-items:center;gap:6px;font:700 8px var(--display);letter-spacing:.08em;color:#8b8374;border:1px solid #e5e0d4;padding:7px 9px;background:#faf8f1}
+.project-private::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#ad9a75}
+@media(prefers-reduced-motion:reduce){.panel-card,.loading-line span{animation:none!important}}
