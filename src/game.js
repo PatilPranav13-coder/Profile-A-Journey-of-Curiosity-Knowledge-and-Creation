@@ -9,7 +9,8 @@ import {
 } from "./progress.js";
 
 const $ = (id) => document.getElementById(id);
-const SAVE_KEY = "pranav-experience-progress-v2";\nconst LEGACY_SAVE_KEY = "pranav-experience-progress-v1";
+const SAVE_KEY = "pranav-experience-progress-v2";
+const LEGACY_SAVE_KEY = "pranav-experience-progress-v1";
 const WORLD_RADIUS = 37;
 const INTERACTION_RANGE = 5.5;
 const PLAYER_SPEED = 7;
