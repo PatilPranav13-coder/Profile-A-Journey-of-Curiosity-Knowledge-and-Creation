@@ -53,5 +53,17 @@ test("completed save preserves final chapter and completion state", () => {
     puzzleSolved: true
   });
   assert.equal(progress.puzzleSolved, true);
-  assert.equal(getJourneyStatus(progress.discovered, progress.puzzleSolved).isComplete, true);
+  assert.equal(getJourneyStatus(progress.discovered, progress.puzzleSolved).isComplete, false);
+  const allChapters = new Set(CHAPTER_IDS);
+  assert.equal(getJourneyStatus(allChapters, true).isComplete, true);
+});
+
+test("unlocking the future is not the same as completing every chapter", () => {
+  const progress = normaliseProgress({
+    discovered: ["beginning", "academy", "curiosity", "research"],
+    puzzleSolved: true
+  });
+  const status = getJourneyStatus(progress.discovered, progress.puzzleSolved);
+  assert.equal(status.futureUnlocked, true);
+  assert.equal(status.isComplete, false);
 });
