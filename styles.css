@@ -32,3 +32,7 @@ h1{font:500 clamp(46px,6.1vw,88px)/1.07 var(--display);letter-spacing:-.075em;ma
 #scene canvas:focus-visible{outline:2px solid #c5a675;outline-offset:-4px}
 .touch-controls button{user-select:none;-webkit-user-select:none}
 @media(max-width:620px){.project-grid{grid-template-columns:1fr}.project-card{padding:13px}}
+
+.scene canvas{touch-action:none}
+@media(max-width:800px){.puzzle-button{bottom:128px;left:14px}.interact-button{bottom:27px;right:14px}}
+@media(max-width:520px){.puzzle-button{bottom:125px;left:13px}.interact-button{right:13px;bottom:22px}}
