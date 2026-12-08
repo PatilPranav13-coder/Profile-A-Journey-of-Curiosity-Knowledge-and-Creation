@@ -26,7 +26,7 @@ export function getJourneyStatus(discovered, puzzleSolved) {
     totalChapters: TOTAL_CHAPTERS,
     canOpenArchivePuzzle: nonFinalCount >= DISCOVERY_GOAL && !puzzleSolved,
     futureUnlocked: Boolean(puzzleSolved),
-    isComplete: Boolean(puzzleSolved) && futureDiscovered
+    isComplete: Boolean(puzzleSolved) && discovered.size === TOTAL_CHAPTERS
   };
 }
 
