@@ -54,4 +54,12 @@ Expected address:
 https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosity-Knowledge-and-Creation/
 
 ### Current limitations
-This is an early procedural 3D prototype, not a finished commercial game. It currently uses geometric character and environment models, one reflection puzzle, a single hub environment and no music or voice acting. Three.js and font assets are delivered by third-party CDNs. The next meaningful upgrade is bespoke chapter environments, polished character animation, richer quest design, accessible settings and actual browser/device playtesting.
+This is an early procedural 3D prototype, not a finished commercial game. It currently uses geometric character and environment models, one reflection puzzle, a single hub environment and no music or voice acting. Three.js 0.187.0 is pinned to jsDelivr; fonts use system defaults. The next meaningful upgrade is bespoke chapter environments, polished character animation, richer quest design, accessible settings and actual browser/device playtesting.
+
+
+### Security
+See [SECURITY.md](./SECURITY.md) for the browser security policy, trusted-link rules, saved-progress validation and remaining deployment risks. Run `npm run check` to execute syntax, progression and security regression tests.
+
+Progress is stored in browser LocalStorage. It is visitor-controlled and must never be treated as authentication, authorisation or a server-side entitlement. Three.js is pinned to 0.187.0 on jsDelivr; for higher assurance, vendor the reviewed module and serve it from the same origin.
+
+GitHub Pages does not let this repository configure arbitrary HTTP response headers. See SECURITY.md for controls that require a hosting provider or reverse proxy.
