@@ -25,6 +25,7 @@ let started = false, solvingPuzzle = false;
 let trainingMode = false;
 let clearedObstacles = new Set();
 let roamingObstacles = [];
+let trainingCoverMeshes = [];
 let shotCooldown = 0;
 let pointerStart = null;
 let pointerDragged = false;
@@ -255,13 +256,13 @@ function createTrainingArena() {
     [0, -15, 6.5, 1.5, 1.1]
   ];
   cover.forEach(([x, z, width, height, depth], index) => {
-    box(scene, 70 + x, height / 2, z, width, height, depth, index % 2 ? darkConcrete : concrete);
-    box(scene, 70 + x, height + 0.06, z, width + 0.12, 0.12, depth + 0.12, gold);
+    trainingCoverMeshes.push(box(scene, 70 + x, height / 2, z, width, height, depth, index % 2 ? darkConcrete : concrete));
+    trainingCoverMeshes.push(box(scene, 70 + x, height + 0.06, z, width + 0.12, 0.12, depth + 0.12, gold));
   });
   const tower = material(0x35484e);
   for (const [x, z] of [[-22, -20], [22, -20], [-22, 20], [22, 20]]) {
-    box(scene, 70 + x, 2.6, z, 1.6, 5.2, 1.6, tower);
-    box(scene, 70 + x, 5.35, z, 2.2, 0.2, 2.2, gold);
+    trainingCoverMeshes.push(box(scene, 70 + x, 2.6, z, 1.6, 5.2, 1.6, tower));
+    trainingCoverMeshes.push(box(scene, 70 + x, 5.35, z, 2.2, 0.2, 2.2, gold));
   }
 
   INNER_OBSTACLES.forEach((obstacle, index) => {
@@ -400,7 +401,8 @@ function createPavilion(chapter, index) {
   label.position.set(0, 5.35, 0);
   group.add(label);
 
-  const light = new THREE.PointLight(chapter.color, chapter.locked && !puzzleSolved ? 0.35 : 0.9, 9, 2);
+  const missionComplete = clearedObstacles.size === INNER_OBSTACLES.length;
+  const light = new THREE.PointLight(chapter.color, chapter.locked && !missionComplete ? 0.35 : 0.9, 9, 2);
   light.position.set(0, 2, 2.6);
   group.add(light);
 
@@ -544,12 +546,12 @@ function enterTrainingGround() {
   if (trainingMode || !started || anyPanelOpen()) return;
   trainingMode = true;
   clearKeys();
-  player.position.set(70, 0, 0);
-  player.rotation.y = 0;
-  yaw = 0;
-  pitch = 0.16;
-  camera.position.set(70, 4, -9);
-  cameraTarget.set(70, 1.2, 0);
+  player.position.set(70, 0, 22);
+  player.rotation.y = Math.PI;
+  yaw = Math.PI;
+  pitch = 0.12;
+  camera.position.set(70, 4, 31);
+  cameraTarget.set(70, 1.4, -2);
   scene.fog.near = 90;
   scene.fog.far = 180;
   $("locationName").textContent = "LEVEL 05 · INNER STRENGTH";
@@ -589,7 +591,7 @@ function shootAtCrosshair() {
   if (!trainingMode || !started || anyPanelOpen() || shotCooldown > 0) return;
   shotCooldown = 0.22;
   shotRaycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-  const hitMeshes = roamingObstacles.flatMap((npc) => npc.hitMeshes);
+  const hitMeshes = [...trainingCoverMeshes, ...roamingObstacles.flatMap((npc) => npc.hitMeshes)];
   const hits = shotRaycaster.intersectObjects(hitMeshes, false);
   const origin = camera.position.clone();
   const destination = hits.length
@@ -609,9 +611,19 @@ function shootAtCrosshair() {
     return;
   }
   const target = roamingObstacles.find((npc) => npc.hitMeshes.includes(hits[0].object));
-  if (!target) return;
+  if (!target) {
+    showToast("COVER BLOCKED · FIND A CLEAR LINE OF SIGHT");
+    return;
+  }
   clearedObstacles.add(target.id);
   scene.remove(target.group);
+  target.group.traverse((part) => {
+    if (part.geometry) part.geometry.dispose();
+    if (part.material) {
+      if (Array.isArray(part.material)) part.material.forEach((item) => item.dispose());
+      else part.material.dispose();
+    }
+  });
   roamingObstacles = roamingObstacles.filter((npc) => npc.id !== target.id);
   saveProgress();
   updateMissionHud();
@@ -734,8 +746,8 @@ function appendList(container, headingText, items) {
 
 function openChapter(id) {
   const chapter = chapters.find((entry) => entry.id === id);
-  if (!chapter || !canOpenChapter(id, puzzleSolved)) {
-    showToast("This chapter is still sealed. Complete the Archive reflection first.");
+  if (!chapter || !canOpenChapter(id, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length)) {
+    showToast("This chapter is still sealed. Clear all twenty Inner Strength obstacles to unlock Level 05.");
     return;
   }
 
@@ -832,13 +844,16 @@ function answerPuzzle(answer) {
     button.disabled = true;
   });
   $("puzzlePanel").querySelector(".panel-close").disabled = true;
-  feedback.textContent = "Correct. Principles give achievement its meaning. The final chapter is now open.";
+  feedback.textContent = "Correct. Principles give achievement its meaning. The Archive reflection is complete; Level 05 still requires all twenty inner obstacles to be cleared.";
 
   window.setTimeout(() => {
     $("puzzlePanel").hidden = true;
     solvingPuzzle = false;
-    showToast("NEW CHAPTER UNLOCKED · THE FUTURE");
-    openChapter("future");
+    $("puzzlePanel").querySelector(".panel-close").disabled = false;
+    document.querySelectorAll(".puzzle-option").forEach((button) => {
+      button.disabled = false;
+    });
+    showToast("ARCHIVE REFLECTION COMPLETE · LEVEL 05 REMAINS SEALED");
   }, 950);
 }
 
@@ -853,9 +868,10 @@ function openJournal() {
     const name = document.createElement("span");
     name.textContent = chapter.number + " · " + chapter.name;
     const state = document.createElement("strong");
+    const missionComplete = clearedObstacles.size === INNER_OBSTACLES.length;
     state.textContent = discovered.has(chapter.id)
       ? "DISCOVERED"
-      : (chapter.locked && !puzzleSolved ? "SEALED" : "UNDISCOVERED");
+      : (chapter.locked && !missionComplete ? "SEALED" : "UNDISCOVERED");
     row.append(name, state);
     content.appendChild(row);
   });
@@ -869,6 +885,17 @@ function openJournal() {
   archiveState.textContent = puzzleSolved ? "SOLVED" : (status.canOpenArchivePuzzle ? "READY" : "LOCKED");
   archive.append(archiveName, archiveState);
   content.appendChild(archive);
+
+  const mission = document.createElement("div");
+  mission.className = "journal-row";
+  const missionName = document.createElement("span");
+  missionName.textContent = "LEVEL 05 · Inner Strength";
+  const missionState = document.createElement("strong");
+  missionState.textContent = status.missionComplete
+    ? "COMPLETE · 20 / 20"
+    : "IN PROGRESS · " + clearedObstacles.size + " / 20";
+  mission.append(missionName, missionState);
+  content.appendChild(mission);
 
   const note = document.createElement("p");
   note.className = "journal-note";
@@ -1110,7 +1137,15 @@ function updateCamera(delta) {
     player.position.z - Math.cos(yaw) * distance
   );
   camera.position.lerp(desired, 1 - Math.pow(0.001, delta));
-  cameraTarget.set(player.position.x, player.position.y + 1.25, player.position.z);
+  if (trainingMode) {
+    cameraTarget.set(
+      player.position.x + Math.sin(yaw) * 24,
+      player.position.y + 1.45,
+      player.position.z + Math.cos(yaw) * 24
+    );
+  } else {
+    cameraTarget.set(player.position.x, player.position.y + 1.25, player.position.z);
+  }
   camera.lookAt(cameraTarget);
 }
 
