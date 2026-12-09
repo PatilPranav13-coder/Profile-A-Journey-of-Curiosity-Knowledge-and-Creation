@@ -4,16 +4,35 @@ export const CHAPTER_IDS = Object.freeze([
 export const FINAL_CHAPTER_ID = "future";
 export const DISCOVERY_GOAL = 4;
 export const TOTAL_CHAPTERS = CHAPTER_IDS.length;
+export const MAX_PROGRESS_PAYLOAD_LENGTH = 4096;
+
+const ALLOWED_CHAPTERS = new Set(CHAPTER_IDS);
 
 export function normaliseProgress(saved) {
-  const allowed = new Set(CHAPTER_IDS);
-  const rawIds = saved && Array.isArray(saved.discovered) ? saved.discovered : [];
-  const discovered = new Set(rawIds.filter((id) => allowed.has(id)));
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+    return { discovered: new Set(), puzzleSolved: false };
+  }
+
+  const rawIds = Array.isArray(saved.discovered) ? saved.discovered.slice(0, 32) : [];
+  const discovered = new Set(
+    rawIds.filter((id) => typeof id === "string" && ALLOWED_CHAPTERS.has(id))
+  );
   const nonFinalCount = [...discovered].filter((id) => id !== FINAL_CHAPTER_ID).length;
-  const puzzleSolved = Boolean(saved && saved.puzzleSolved) && nonFinalCount >= DISCOVERY_GOAL;
+  const puzzleSolved = saved.puzzleSolved === true && nonFinalCount >= DISCOVERY_GOAL;
 
   if (!puzzleSolved) discovered.delete(FINAL_CHAPTER_ID);
   return { discovered, puzzleSolved };
+}
+
+export function parseProgressPayload(raw) {
+  if (typeof raw !== "string" || raw.length > MAX_PROGRESS_PAYLOAD_LENGTH) return null;
+  try {
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return null;
+    return normaliseProgress(saved);
+  } catch {
+    return null;
+  }
 }
 
 export function getJourneyStatus(discovered, puzzleSolved) {
@@ -25,12 +44,12 @@ export function getJourneyStatus(discovered, puzzleSolved) {
     requiredDiscoveries: DISCOVERY_GOAL,
     totalChapters: TOTAL_CHAPTERS,
     canOpenArchivePuzzle: nonFinalCount >= DISCOVERY_GOAL && !puzzleSolved,
-    futureUnlocked: Boolean(puzzleSolved),
-    isComplete: Boolean(puzzleSolved) && discovered.size === TOTAL_CHAPTERS
+    futureUnlocked: puzzleSolved === true,
+    isComplete: puzzleSolved === true && discovered.size === TOTAL_CHAPTERS
   };
 }
 
 export function canOpenChapter(chapterId, puzzleSolved) {
-  return CHAPTER_IDS.includes(chapterId) &&
-    (chapterId !== FINAL_CHAPTER_ID || Boolean(puzzleSolved));
+  return ALLOWED_CHAPTERS.has(chapterId) &&
+    (chapterId !== FINAL_CHAPTER_ID || puzzleSolved === true);
 }
