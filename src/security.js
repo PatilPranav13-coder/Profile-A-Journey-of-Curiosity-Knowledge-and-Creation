@@ -1,7 +1,6 @@
 const TRUSTED_GITHUB_OWNER = "PatilPranav13-coder";
 const TRUSTED_REPOSITORIES = new Set([
   "Medha",
-  "satellite-conjunction-ai-lab",
   "App-For-Iphone-Duo",
   "Explore-Bharat---Web-Technologies",
   "Beyond-Speech-Genration---A-Research-Paper-by-Pranav-Patil",
