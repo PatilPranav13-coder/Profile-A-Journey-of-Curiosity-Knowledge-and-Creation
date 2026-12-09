@@ -67,7 +67,7 @@ test("stale save data cannot unlock the future before the discovery goal", () =>
 test("unlocking Level 05 is not equivalent to full story completion", () => {
   const progress = normaliseProgress({
     discovered: ["beginning", "academy", "curiosity", "research"],
-    puzzleSolved: false,
+    puzzleSolved: true,
     clearedObstacles: INNER_OBSTACLE_IDS
   });
   const status = getJourneyStatus(progress.discovered, progress.puzzleSolved, progress.missionComplete);
@@ -78,7 +78,7 @@ test("unlocking Level 05 is not equivalent to full story completion", () => {
 test("all seven chapters and the mission are required for full completion", () => {
   const all = normaliseProgress({
     discovered: CHAPTER_IDS,
-    puzzleSolved: false,
+    puzzleSolved: true,
     clearedObstacles: INNER_OBSTACLE_IDS
   });
   assert.equal(getJourneyStatus(all.discovered, all.puzzleSolved, all.missionComplete).isComplete, true);
@@ -121,7 +121,7 @@ test("Level 05 mission defines twenty unique inner obstacles", () => {
 test("19 obstacles keep My Future Ambitions locked and 20 unlock it", () => {
   const nineteen = normaliseProgress({
     discovered: ["beginning", "academy", "curiosity", "research"],
-    puzzleSolved: false,
+    puzzleSolved: true,
     clearedObstacles: INNER_OBSTACLE_IDS.slice(0, 19)
   });
   assert.equal(nineteen.missionComplete, false);
@@ -129,20 +129,21 @@ test("19 obstacles keep My Future Ambitions locked and 20 unlock it", () => {
 
   const twenty = normaliseProgress({
     discovered: ["beginning", "academy", "curiosity", "research"],
-    puzzleSolved: false,
+    puzzleSolved: true,
     clearedObstacles: [...INNER_OBSTACLE_IDS, "unexpected-target"]
   });
   assert.equal(twenty.clearedObstacles.size, 20);
   assert.equal(twenty.missionComplete, true);
-  assert.equal(canOpenChapter("future", false, twenty.missionComplete), true);
+  assert.equal(canOpenChapter("future", true, twenty.missionComplete), true);
   assert.equal(canOpenChapter("future", true, false), false);
-  assert.equal(getJourneyStatus(twenty.discovered, false, twenty.missionComplete).futureUnlocked, true);
+  assert.equal(getJourneyStatus(twenty.discovered, true, twenty.missionComplete).futureUnlocked, true);
 });
 
 test("mission progress rejects unknown target IDs and malformed values", () => {
   const progress = normaliseProgress({
+    discovered: ["beginning", "academy", "curiosity", "research"],
     clearedObstacles: ["fear", "made-up-target", 4, null],
-    puzzleSolved: false
+    puzzleSolved: true
   });
   assert.deepEqual([...progress.clearedObstacles], ["fear"]);
   assert.equal(progress.missionComplete, false);
