@@ -66,13 +66,12 @@ export function parseProgressPayload(raw) {
 
 export function getJourneyStatus(discovered, puzzleSolved, missionComplete = false) {
   const nonFinalCount = [...discovered].filter((id) => id !== FINAL_CHAPTER_ID).length;
-  const futureDiscovered = discovered.has(FINAL_CHAPTER_ID);
   return {
     nonFinalCount,
     totalDiscovered: discovered.size,
     requiredDiscoveries: DISCOVERY_GOAL,
     totalChapters: TOTAL_CHAPTERS,
-    canOpenArchivePuzzle: nonFinalCount >= DISCOVERY_GOAL && !puzzleSolved,
+    canOpenArchivePuzzle: nonFinalCount >= DISCOVERY_GOAL && puzzleSolved !== true,
     missionComplete: missionComplete === true,
     futureUnlocked: missionComplete === true,
     isComplete: missionComplete === true && discovered.size === TOTAL_CHAPTERS
@@ -82,4 +81,8 @@ export function getJourneyStatus(discovered, puzzleSolved, missionComplete = fal
 export function canOpenChapter(chapterId, puzzleSolved, missionComplete = false) {
   return ALLOWED_CHAPTERS.has(chapterId) &&
     (chapterId !== FINAL_CHAPTER_ID || missionComplete === true);
+}
+
+export function canEnterTrainingGround(puzzleSolved, missionComplete = false) {
+  return puzzleSolved === true && missionComplete !== true;
 }
