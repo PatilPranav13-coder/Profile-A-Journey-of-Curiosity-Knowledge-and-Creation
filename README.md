@@ -63,3 +63,7 @@ See [SECURITY.md](./SECURITY.md) for the browser security policy, trusted-link r
 Progress is stored in browser LocalStorage. It is visitor-controlled and must never be treated as authentication, authorisation or a server-side entitlement. Three.js is pinned to 0.187.0 on jsDelivr; for higher assurance, vendor the reviewed module and serve it from the same origin.
 
 GitHub Pages does not let this repository configure arbitrary HTTP response headers. See SECURITY.md for controls that require a hosting provider or reverse proxy.
+
+
+### Level 05 — Inner Strength
+The interactive training ground contains 20 roaming, named obstacle figures representing challenges such as fear, lack of confidence and self-doubt. Use WASD to move, drag to aim, and click or press Space to tag targets. Arena cover blocks movement and line-of-sight. Each cleared target is saved locally. Only a validated 20/20 clear unlocks **My Future Ambitions**.
