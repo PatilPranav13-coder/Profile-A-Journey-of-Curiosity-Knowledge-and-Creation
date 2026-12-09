@@ -106,3 +106,7 @@ h1{font:500 clamp(46px,6.1vw,88px)/1.07 var(--display);letter-spacing:-.075em;ma
 .mission-exit-button:hover,.shoot-button:hover{filter:brightness(1.12)}
 @media(max-width:800px){.mission-hud{top:75px;right:12px;width:205px;padding:12px}.mission-count{font-size:12px}.mission-hud p{font-size:9px}.shoot-button{right:13px;bottom:22px;padding:14px}.mission-exit-button{left:13px;bottom:22px;padding:14px}}
 @media(max-width:520px){.mission-hud{top:75px;right:10px;width:180px;padding:10px}.mission-kicker{font-size:7px}.mission-count{font-size:11px}.mission-hud p{font-size:8px;margin-top:8px}.mission-exit-button{left:10px;bottom:18px;padding:12px 10px;font-size:8px}.shoot-button{right:10px;bottom:18px;padding:12px 13px;font-size:8px}}
+
+.shoot-button,.mission-exit-button{touch-action:none;user-select:none;-webkit-user-select:none}
+@media(max-width:800px){.mission-exit-button{bottom:166px;left:13px}.shoot-button{bottom:22px;right:13px}}
+@media(max-width:520px){.mission-exit-button{bottom:166px;left:10px}.shoot-button{bottom:18px;right:10px}}
