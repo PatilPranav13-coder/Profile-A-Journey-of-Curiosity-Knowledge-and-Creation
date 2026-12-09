@@ -34,7 +34,12 @@ const ALLOWED_OBSTACLES = new Set(INNER_OBSTACLE_IDS);
 
 export function normaliseProgress(saved) {
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
-    return { discovered: new Set(), puzzleSolved: false };
+    return {
+      discovered: new Set(),
+      puzzleSolved: false,
+      clearedObstacles: new Set(),
+      missionComplete: false
+    };
   }
 
   const rawIds = Array.isArray(saved.discovered) ? saved.discovered.slice(0, 32) : [];
@@ -70,21 +75,23 @@ export function parseProgressPayload(raw) {
 
 export function getJourneyStatus(discovered, puzzleSolved, missionComplete = false) {
   const nonFinalCount = [...discovered].filter((id) => id !== FINAL_CHAPTER_ID).length;
+  const finalChapterUnlocked = puzzleSolved === true && missionComplete === true;
   return {
     nonFinalCount,
     totalDiscovered: discovered.size,
     requiredDiscoveries: DISCOVERY_GOAL,
     totalChapters: TOTAL_CHAPTERS,
     canOpenArchivePuzzle: nonFinalCount >= DISCOVERY_GOAL && puzzleSolved !== true,
-    missionComplete: missionComplete === true,
-    futureUnlocked: missionComplete === true,
-    isComplete: missionComplete === true && discovered.size === TOTAL_CHAPTERS
+    missionComplete: finalChapterUnlocked,
+    futureUnlocked: finalChapterUnlocked,
+    isComplete: finalChapterUnlocked && discovered.size === TOTAL_CHAPTERS
   };
 }
 
 export function canOpenChapter(chapterId, puzzleSolved, missionComplete = false) {
   return ALLOWED_CHAPTERS.has(chapterId) &&
-    (chapterId !== FINAL_CHAPTER_ID || missionComplete === true);
+    (chapterId !== FINAL_CHAPTER_ID ||
+      (puzzleSolved === true && missionComplete === true));
 }
 
 export function canEnterTrainingGround(puzzleSolved, missionComplete = false) {
