@@ -43,11 +43,15 @@ export function normaliseProgress(saved) {
   );
   const nonFinalCount = [...discovered].filter((id) => id !== FINAL_CHAPTER_ID).length;
   const puzzleSolved = saved.puzzleSolved === true && nonFinalCount >= DISCOVERY_GOAL;
-  const rawCleared = Array.isArray(saved.clearedObstacles) ? saved.clearedObstacles.slice(0, 64) : [];
+  // The training record is meaningful only after the Archive reflection prerequisite.
+  const rawCleared = puzzleSolved && Array.isArray(saved.clearedObstacles)
+    ? saved.clearedObstacles.slice(0, 64)
+    : [];
   const clearedObstacles = new Set(
     rawCleared.filter((id) => typeof id === "string" && ALLOWED_OBSTACLES.has(id))
   );
-  const missionComplete = clearedObstacles.size === INNER_OBSTACLE_IDS.length;
+  const missionComplete = puzzleSolved === true &&
+    clearedObstacles.size === INNER_OBSTACLE_IDS.length;
 
   if (!missionComplete) discovered.delete(FINAL_CHAPTER_ID);
   return { discovered, puzzleSolved, clearedObstacles, missionComplete };
