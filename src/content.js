@@ -71,14 +71,15 @@ export const chapters = [
     footnote: "CURIOSITY · INTEGRITY · EMPATHY"
   },
   {
-    id: "future", number: "07", name: "The Future", category: "AMBITION & POSSIBILITY",
-    position: [-19.5, 0, 15.6], color: 0x829b91, locked: true,
+    id: "future", number: "07", name: "My Future Ambitions", category: "LEVEL 05 · AMBITION & POSSIBILITY",
+    level: "05", position: [-19.5, 0, 15.6], color: 0x829b91, locked: true,
     title: "I don't just want to witness the future. I want to help build it.",
     paragraphs: [
       "My long-term ambition is to become a technology entrepreneur. I want to build organisations that develop meaningful products, address difficult problems and contribute to technological progress.",
       "I am especially interested in artificial intelligence, advanced engineering, aerospace, semiconductors, robotics, quantum technologies and scientific research. I want to understand the journey from identifying a problem to researching a solution, building a product, finding customers, creating a team and scaling an organisation.",
       "I am highly optimistic about India's future. I believe the coming decades can bring extraordinary progress in scientific research, advanced manufacturing, technology and entrepreneurship. I want my work to contribute to that progress — not only for personal achievement, but for something larger than myself.",
       "I know that ambition alone is not enough. Building something significant requires knowledge, patience, discipline, collaboration, ethical judgement and the willingness to learn from failure.",
+      "This chapter is unlocked by completing Level 05: the Inner Strength mission. Its twenty moving figures represent inner obstacles such as fear, self-doubt and procrastination. The mission is a symbolic challenge: personal growth still comes from practice, reflection and real-world action."
       "I am still a student, still exploring and still discovering what I can contribute. The destination is not fully defined. That is part of the point: the journey is still unfolding."
     ],
     footnote: "THE NEXT CHAPTER IS YOURS TO WRITE"
