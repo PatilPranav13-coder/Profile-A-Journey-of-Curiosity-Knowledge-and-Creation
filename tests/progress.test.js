@@ -25,7 +25,7 @@ test("saved progress ignores unknown and invalid chapter IDs", () => {
   assert.equal(progress.puzzleSolved, false);
 });
 
-test("puzzle flag must be a strict boolean", () => {
+test("puzzle flag must be an actual boolean", () => {
   for (const value of ["true", 1, {}, [], "yes"]) {
     const progress = normaliseProgress({
       discovered: ["beginning", "academy", "curiosity", "research", "future"],
