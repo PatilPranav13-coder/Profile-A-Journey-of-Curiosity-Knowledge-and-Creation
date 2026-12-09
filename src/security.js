@@ -30,14 +30,16 @@ export function getTrustedProjectUrl(input) {
       url.hash !== ""
     ) return null;
 
-    const segments = url.pathname.split("/").filter(Boolean);
+    const segments = url.pathname.split("/");
     if (
-      segments.length !== 2 ||
-      segments[0] !== TRUSTED_GITHUB_OWNER ||
-      !TRUSTED_REPOSITORIES.has(segments[1])
+      segments.length !== 3 ||
+      segments[0] !== "" ||
+      segments[1] !== TRUSTED_GITHUB_OWNER ||
+      !TRUSTED_REPOSITORIES.has(segments[2]) ||
+      url.pathname !== "/" + TRUSTED_GITHUB_OWNER + "/" + segments[2]
     ) return null;
 
-    return "https://github.com/" + TRUSTED_GITHUB_OWNER + "/" + segments[1];
+    return "https://github.com/" + TRUSTED_GITHUB_OWNER + "/" + segments[2];
   } catch {
     return null;
   }
