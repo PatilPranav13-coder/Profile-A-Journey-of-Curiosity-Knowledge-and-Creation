@@ -608,6 +608,7 @@ function leaveTrainingGround() {
   scene.fog.far = 112;
   $("locationName").textContent = "THE CITY OF CURIOSITY";
   updateMissionHud();
+  updateProgress();
   showToast("RETURNED TO THE CITY OF CURIOSITY");
 }
 
@@ -667,11 +668,17 @@ function shootAtCrosshair() {
   saveProgress();
   updateMissionHud();
   showToast("OBSTACLE OVERCOME · " + target.name.toUpperCase());
-  if (clearedObstacles.size === INNER_OBSTACLES.length) window.setTimeout(completeTrainingMission, 850);
+  if (clearedObstacles.size === INNER_OBSTACLES.length) {
+    window.setTimeout(() => {
+      if (started && trainingMode && clearedObstacles.size === INNER_OBSTACLES.length) {
+        completeTrainingMission();
+      }
+    }, 850);
+  }
 }
 
 function completeTrainingMission() {
-  if (clearedObstacles.size !== INNER_OBSTACLES.length) return;
+  if (!started || !trainingMode || clearedObstacles.size !== INNER_OBSTACLES.length) return;
   trainingMode = false;
   scene.fog.near = 48;
   scene.fog.far = 112;
