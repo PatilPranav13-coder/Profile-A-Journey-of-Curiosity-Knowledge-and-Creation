@@ -1,29 +1,42 @@
 # Security Notes
 
-## Scope and data model
+## Scope
 
-This is a static, client-side personal profile game. It has no application server, authentication, payment flow, backend API, secrets, or privileged user data. Progress is stored locally in the visitor's browser and is not trusted as proof of identity, access rights, or any server-side entitlement.
+The Pranav Experience is a static, client-side personal profile game. It has no application server, authentication, payments, backend API, secrets, or privileged user data.
 
-Do not put secrets, private personal data, tokens, or credentials in this repository or in browser storage.
+Progress is stored in each visitor's browser with LocalStorage. Visitors can modify or delete it. It must never be treated as proof of identity, authentication, entitlement, or server-side authorisation.
 
-## Controls implemented
+Do not commit secrets, API keys, access tokens, credentials, private personal data or private project material to this public repository.
 
-- A restrictive Content Security Policy is delivered by a meta policy. It limits scripts to the site itself and the exact pinned Three.js module URL, restricts styles to same-origin CSS, disallows objects and frames, and limits connections.
-- Three.js is pinned to release 0.187.0 rather than an unversioned CDN alias.
+## Implemented controls
+
+- A restrictive Content Security Policy limits scripts to the same origin and the exact pinned Three.js module URL, styles to same-origin CSS, connections to the same origin, and disables objects and frames.
+- Three.js is pinned to version 0.187.0 on jsDelivr.
 - Google Fonts have been removed to reduce third-party requests.
-- Project links are checked against an exact GitHub owner and repository allowlist before becoming clickable. External links use `noopener noreferrer` and `no-referrer`.
-- Project descriptions and saved game data are inserted as text, not parsed as HTML.
-- No `eval`, `new Function`, `innerHTML`, or `document.write` is used by the game.
-- Saved progress has a small input-size limit, strict JSON parsing, known chapter IDs only, de-duplication and strict boolean validation.
-- GitHub Actions dependencies are pinned to full commit SHAs and the validation workflow uses read-only repository permissions.
-- Automated tests cover progress tampering, invalid save payloads, URL validation, CSP configuration, unsafe DOM sinks and dependency pinning.
+- Project links are checked against an exact GitHub owner and public-repository allowlist. Private repositories are excluded.
+- External links use `noopener noreferrer` and `no-referrer`.
+- Profile and project content is written as text. The game does not use unsafe HTML injection APIs.
+- Saved progress has a maximum payload size, strict JSON parsing, known chapter IDs, de-duplication and strict boolean validation.
+- GitHub Actions are pinned to full commit SHAs, have read-only repository permissions and do not persist the checkout token.
+- Automated tests cover malformed saves, progression tampering, link validation, CSP requirements, unsafe DOM sinks and dependency pinning.
+- Dependabot checks GitHub Actions dependencies weekly.
 
-## Remaining deployment limitations
+## Static-hosting limitations
 
-GitHub Pages serves this as a static site and does not let this repository set arbitrary HTTP response headers. The meta CSP therefore cannot provide header-only protections such as `frame-ancestors`, HSTS, `X-Content-Type-Options`, or a full Permissions Policy. If the project moves to a host that supports response headers, configure those there. Do not treat the client-side progress record as secure or tamper-proof.
+GitHub Pages does not let this repository set arbitrary HTTP response headers. The meta CSP provides useful defence-in-depth, but it cannot replace header-only controls such as:
 
-The pinned Three.js module is still downloaded from jsDelivr. Pinning removes accidental version drift, but it does not eliminate third-party CDN or supply-chain risk. For a higher-assurance deployment, vendor the exact reviewed dependency into the repository and serve it from the same origin.
+- `Strict-Transport-Security` (HSTS)
+- `X-Content-Type-Options: nosniff`
+- CSP `frame-ancestors` or `X-Frame-Options`
+- A full Permissions Policy
+- CSP report endpoints
 
-## Reporting a vulnerability
+Configure those through hosting response headers when moving to a host or reverse proxy that supports them.
 
-Please report security issues privately to the repository owner through GitHub rather than posting exploit details in a public issue. Include the affected path, impact, reproduction steps and any suggested mitigation.
+## Third-party dependency
+
+Three.js is pinned on jsDelivr. Pinning prevents accidental version drift but does not remove CDN or supply-chain risk. For a higher-assurance deployment, vendor the reviewed module, serve it from the same origin and remove the external CDN from the CSP.
+
+## Vulnerability reporting
+
+Report security concerns privately to the repository owner through GitHub rather than publishing exploit details in a public issue. Include affected files, impact, reproduction steps and suggested mitigation.
