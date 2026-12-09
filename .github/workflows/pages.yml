@@ -2,7 +2,7 @@ name: Validate The Pranav Experience
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'security/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -17,6 +17,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     timeout-minutes: 5
     steps:
       - name: Checkout
