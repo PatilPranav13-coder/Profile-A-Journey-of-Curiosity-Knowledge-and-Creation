@@ -8,7 +8,9 @@ import {
   normaliseProgress,
   parseProgressPayload,
   getJourneyStatus,
-  canOpenChapter
+  canOpenChapter,
+  INNER_OBSTACLES,
+  INNER_OBSTACLE_IDS
 } from "../src/progress.js";
 
 test("chapter catalogue has seven unique chapters", () => {
@@ -98,4 +100,40 @@ test("saved discovery arrays are bounded and deduplicated", () => {
   });
   assert.equal(progress.discovered.size, CHAPTER_IDS.length);
   assert.equal(progress.puzzleSolved, true);
+});
+
+
+test("Level 05 mission defines twenty unique inner obstacles", () => {
+  assert.equal(INNER_OBSTACLES.length, 20);
+  assert.equal(new Set(INNER_OBSTACLE_IDS).size, 20);
+  assert.equal(new Set(INNER_OBSTACLES.map((item) => item.name)).size, 20);
+});
+
+test("all twenty cleared obstacles unlock My Future Ambitions", () => {
+  const nineteen = normaliseProgress({
+    discovered: ["beginning", "academy", "curiosity", "research"],
+    puzzleSolved: false,
+    clearedObstacles: INNER_OBSTACLE_IDS.slice(0, 19)
+  });
+  assert.equal(nineteen.missionComplete, false);
+  assert.equal(canOpenChapter("future", false, nineteen.missionComplete), false);
+
+  const twenty = normaliseProgress({
+    discovered: ["beginning", "academy", "curiosity", "research"],
+    puzzleSolved: false,
+    clearedObstacles: [...INNER_OBSTACLE_IDS, "unexpected-target"]
+  });
+  assert.equal(twenty.clearedObstacles.size, 20);
+  assert.equal(twenty.missionComplete, true);
+  assert.equal(canOpenChapter("future", false, twenty.missionComplete), true);
+  assert.equal(getJourneyStatus(twenty.discovered, false, twenty.missionComplete).futureUnlocked, true);
+});
+
+test("mission progress rejects unknown target IDs and malformed records", () => {
+  const progress = normaliseProgress({
+    clearedObstacles: ["fear", "made-up-target", 4, null],
+    puzzleSolved: false
+  });
+  assert.deepEqual([...progress.clearedObstacles], ["fear"]);
+  assert.equal(progress.missionComplete, false);
 });
