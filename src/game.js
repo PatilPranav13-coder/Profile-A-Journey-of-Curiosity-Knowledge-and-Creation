@@ -1,11 +1,12 @@
-import * as THREE from "three";
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
 import { chapters, projects } from "./content.js";
 import {
   DISCOVERY_GOAL,
-  normaliseProgress,
+  parseProgressPayload,
   getJourneyStatus,
   canOpenChapter
 } from "./progress.js";
+import { getTrustedProjectUrl } from "./security.js";
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = "pranav-experience-progress-v2";
@@ -26,14 +27,26 @@ const cameraTarget = new THREE.Vector3();
 const clockStep = new THREE.Clock();
 
 function readSavedProgress() {
+  const empty = { discovered: new Set(), puzzleSolved: false };
   try {
-    const raw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
-    if (!raw) return { discovered: new Set(), puzzleSolved: false };
-    const progress = normaliseProgress(JSON.parse(raw));
-    return progress;
+    const current = localStorage.getItem(SAVE_KEY);
+    const usingLegacyKey = current === null;
+    const raw = usingLegacyKey ? localStorage.getItem(LEGACY_SAVE_KEY) : current;
+    if (raw === null) return empty;
+
+    const progress = parseProgressPayload(raw);
+    if (usingLegacyKey && progress) {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        discovered: [...progress.discovered],
+        puzzleSolved: progress.puzzleSolved,
+        version: 2
+      }));
+      localStorage.removeItem(LEGACY_SAVE_KEY);
+    }
+    return progress || empty;
   } catch (error) {
-    console.warn("Saved progress could not be read. Starting a new journey.", error);
-    return { discovered: new Set(), puzzleSolved: false };
+    console.warn("Saved progress is unavailable. Starting a session-only journey.", error);
+    return empty;
   }
 }
 
@@ -120,7 +133,7 @@ function createEnvironment() {
     powerPreference: "high-performance"
   });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, innerWidth < 700 ? 1.35 : 1.65));
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
@@ -383,7 +396,7 @@ function onResize() {
   if (!camera || !renderer) return;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight, false);
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, innerWidth < 700 ? 1.35 : 1.65));
 }
 
@@ -400,7 +413,8 @@ function showToast(message) {
 function updateProgress() {
   const status = getJourneyStatus(discovered, puzzleSolved);
   const percent = Math.round(status.totalDiscovered / status.totalChapters * 100);
-  $("progressBar").style.width = percent + "%";
+  const visualPercent = Math.min(100, Math.max(0, Math.round(percent / 5) * 5));
+  $("progressBar").setAttribute("data-progress", String(visualPercent));
   $("progressText").textContent = status.totalDiscovered + " / " + status.totalChapters + " CHAPTERS";
   $("progressPercent").textContent = percent + "%";
 
@@ -457,10 +471,17 @@ function createProjectCards(container) {
       action.textContent = "Private repository";
       action.title = "This project repository is not publicly accessible.";
     } else {
-      action.href = project.url;
-      action.target = "_blank";
-      action.rel = "noopener noreferrer";
-      action.textContent = "Explore repository ↗";
+      const safeUrl = getTrustedProjectUrl(project.url);
+      if (safeUrl) {
+        action.href = safeUrl;
+        action.target = "_blank";
+        action.rel = "noopener noreferrer";
+        action.referrerPolicy = "no-referrer";
+        action.textContent = "Explore repository ↗";
+      } else {
+        action.className = "project-link-unavailable";
+        action.textContent = "Repository link unavailable";
+      }
     }
 
     card.append(kind, title, status, description, action);
@@ -980,7 +1001,7 @@ function boot() {
     updateProgress();
     animate();
 
-    $("loading").style.opacity = "0";
+    $("loading").classList.add("is-fading");
     window.setTimeout(() => $("loading")?.remove(), 450);
   } catch (error) {
     showBootError(error);

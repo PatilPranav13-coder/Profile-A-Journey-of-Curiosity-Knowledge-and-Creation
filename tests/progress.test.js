@@ -4,7 +4,9 @@ import {
   CHAPTER_IDS,
   DISCOVERY_GOAL,
   TOTAL_CHAPTERS,
+  MAX_PROGRESS_PAYLOAD_LENGTH,
   normaliseProgress,
+  parseProgressPayload,
   getJourneyStatus,
   canOpenChapter
 } from "../src/progress.js";
@@ -21,6 +23,17 @@ test("saved progress ignores unknown and invalid chapter IDs", () => {
   });
   assert.deepEqual([...progress.discovered], ["beginning", "heritage"]);
   assert.equal(progress.puzzleSolved, false);
+});
+
+test("puzzle flag must be an actual boolean", () => {
+  for (const value of ["true", 1, {}, [], "yes"]) {
+    const progress = normaliseProgress({
+      discovered: ["beginning", "academy", "curiosity", "research", "future"],
+      puzzleSolved: value
+    });
+    assert.equal(progress.puzzleSolved, false);
+    assert.equal(progress.discovered.has("future"), false);
+  }
 });
 
 test("future stays locked until the archive puzzle is solved", () => {
@@ -47,18 +60,7 @@ test("stale save data cannot unlock the future before the discovery goal", () =>
   assert.equal(progress.discovered.has("future"), false);
 });
 
-test("completed save preserves final chapter and completion state", () => {
-  const progress = normaliseProgress({
-    discovered: ["beginning", "academy", "curiosity", "research", "future"],
-    puzzleSolved: true
-  });
-  assert.equal(progress.puzzleSolved, true);
-  assert.equal(getJourneyStatus(progress.discovered, progress.puzzleSolved).isComplete, false);
-  const allChapters = new Set(CHAPTER_IDS);
-  assert.equal(getJourneyStatus(allChapters, true).isComplete, true);
-});
-
-test("unlocking the future is not the same as completing every chapter", () => {
+test("unlocking the final chapter is not equivalent to full completion", () => {
   const progress = normaliseProgress({
     discovered: ["beginning", "academy", "curiosity", "research"],
     puzzleSolved: true
@@ -68,13 +70,32 @@ test("unlocking the future is not the same as completing every chapter", () => {
   assert.equal(status.isComplete, false);
 });
 
+test("all seven chapters are required for completion", () => {
+  const all = normaliseProgress({ discovered: CHAPTER_IDS, puzzleSolved: true });
+  assert.equal(getJourneyStatus(all.discovered, all.puzzleSolved).isComplete, true);
+});
 
-test("legacy save key migration normalises old-version progress", () => {
-  const legacySave = {
-    discovered: ["beginning", "academy", "curiosity", "research"],
-    puzzleSolved: false
-  };
-  const migrated = normaliseProgress(legacySave);
-  assert.deepEqual([...migrated.discovered], legacySave.discovered);
-  assert.equal(migrated.puzzleSolved, false);
+test("malformed, oversized and non-object save payloads are rejected", () => {
+  assert.equal(parseProgressPayload("{broken"), null);
+  assert.equal(parseProgressPayload("[]"), null);
+  assert.equal(parseProgressPayload("null"), null);
+  assert.equal(parseProgressPayload("x".repeat(MAX_PROGRESS_PAYLOAD_LENGTH + 1)), null);
+});
+
+test("payload parser filters unknown IDs and rejects truthy puzzle flags", () => {
+  const parsed = parseProgressPayload(JSON.stringify({
+    discovered: ["beginning", "future", "unknown", 42],
+    puzzleSolved: "true"
+  }));
+  assert.deepEqual([...parsed.discovered], ["beginning"]);
+  assert.equal(parsed.puzzleSolved, false);
+});
+
+test("saved discovery arrays are bounded and deduplicated", () => {
+  const progress = normaliseProgress({
+    discovered: [...CHAPTER_IDS, ...CHAPTER_IDS, "not-known"],
+    puzzleSolved: true
+  });
+  assert.equal(progress.discovered.size, CHAPTER_IDS.length);
+  assert.equal(progress.puzzleSolved, true);
 });
