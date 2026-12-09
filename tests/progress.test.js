@@ -44,7 +44,8 @@ test("future stays locked until all twenty mission obstacles are cleared", () =>
   assert.equal(canOpenChapter("beginning", false), true);
   assert.equal(canOpenChapter("not-a-chapter", true), false);
   assert.equal(canOpenChapter("future", true), false);
-  assert.equal(canOpenChapter("future", false, true), true);
+  assert.equal(canOpenChapter("future", false, true), false);
+  assert.equal(canOpenChapter("future", true, true), true);
 });
 
 test("puzzle unlocks only after four non-final discoveries", () => {
