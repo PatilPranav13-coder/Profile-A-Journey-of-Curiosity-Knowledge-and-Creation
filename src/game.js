@@ -2,6 +2,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.m
 import { chapters, projects } from "./content.js";
 import {
   DISCOVERY_GOAL,
+  INNER_OBSTACLES,
   parseProgressPayload,
   getJourneyStatus,
   canOpenChapter
@@ -21,13 +22,22 @@ let markerObjects = [], interactive = [], keys = Object.create(null), discovered
 let puzzleSolved = false, activeInteractable = null, yaw = 0, pitch = 0.2;
 let dragging = false, lastPointer = { x: 0, y: 0 }, rafId = 0, toastTimer = 0;
 let started = false, solvingPuzzle = false;
+let trainingMode = false;
+let clearedObstacles = new Set();
+let roamingObstacles = [];
+let trainingCoverMeshes = [];
+let trainingCoverBounds = [];
+let shotCooldown = 0;
+let pointerStart = null;
+let pointerDragged = false;
+const shotRaycaster = new THREE.Raycaster();
 
 const moveVector = new THREE.Vector3();
 const cameraTarget = new THREE.Vector3();
 const clockStep = new THREE.Clock();
 
 function readSavedProgress() {
-  const empty = { discovered: new Set(), puzzleSolved: false };
+  const empty = { discovered: new Set(), puzzleSolved: false, clearedObstacles: new Set(), missionComplete: false };
   try {
     const current = localStorage.getItem(SAVE_KEY);
     const usingLegacyKey = current === null;
@@ -39,7 +49,8 @@ function readSavedProgress() {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         discovered: [...progress.discovered],
         puzzleSolved: progress.puzzleSolved,
-        version: 2
+        clearedObstacles: [...progress.clearedObstacles],
+        version: 3
       }));
       localStorage.removeItem(LEGACY_SAVE_KEY);
     }
@@ -55,7 +66,8 @@ function saveProgress() {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       discovered: [...discovered],
       puzzleSolved,
-      version: 2
+      clearedObstacles: [...clearedObstacles],
+      version: 3
     }));
   } catch (error) {
     showToast("Progress is available for this session, but browser storage is unavailable.");
@@ -151,7 +163,7 @@ function createEnvironment() {
   scene.add(fill);
 
   const ground = material(0xd4d6c9);
-  addMesh(scene, new THREE.PlaneGeometry(180, 180), ground, [0, -0.18, 0], null, [-Math.PI / 2, 0, 0]);
+  addMesh(scene, new THREE.PlaneGeometry(220, 220), ground, [0, -0.18, 0], null, [-Math.PI / 2, 0, 0]);
 
   const floor = material(0xbfc8bc);
   addMesh(scene, new THREE.CircleGeometry(39, 96), floor, [0, -0.08, 0], null, [-Math.PI / 2, 0, 0]);
@@ -183,6 +195,8 @@ function createEnvironment() {
   createArchiveMonument(gold, paleStone, water);
   chapters.forEach((chapter, index) => createPavilion(chapter, index));
   createLandmarks(paleStone, darkStone, gold);
+  createTrainingGate(gold, paleStone);
+  createTrainingArena();
   createPlayer();
 
   camera.position.set(0, 5.5, 8.5);
@@ -192,6 +206,107 @@ function createEnvironment() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) clearKeys();
   });
+}
+
+function createTrainingGate(gold, stone) {
+  const gate = new THREE.Group();
+  gate.position.set(3.5, 0, 7.4);
+  scene.add(gate);
+  box(gate, -1.15, 1.65, 0, 0.28, 3.3, 0.38, stone);
+  box(gate, 1.15, 1.65, 0, 0.28, 3.3, 0.38, stone);
+  box(gate, 0, 3.25, 0, 2.6, 0.28, 0.38, gold);
+  const portal = new THREE.Mesh(
+    new THREE.TorusGeometry(0.8, 0.065, 10, 48),
+    new THREE.MeshStandardMaterial({
+      color: 0x91a99b, emissive: 0x55796d, emissiveIntensity: 0.65,
+      metalness: 0.3, roughness: 0.35
+    })
+  );
+  portal.position.set(0, 1.55, 0.12);
+  gate.add(portal);
+  const label = makeLabel("LEVEL 05 · INNER STRENGTH");
+  label.scale.set(5.2, 1.3, 1);
+  label.position.set(0, 4.05, 0);
+  gate.add(label);
+  interactive.push({
+    type: "mission", id: "inner-strength",
+    position: new THREE.Vector3(3.5, 0, 9.3),
+    object: portal, group: gate
+  });
+}
+
+function createTrainingArena() {
+  const arenaFloor = material(0x53645f, 0.94);
+  addMesh(scene, new THREE.CircleGeometry(26, 96), arenaFloor, [70, -0.12, 0], null, [-Math.PI / 2, 0, 0]);
+  addMesh(scene, new THREE.CircleGeometry(21.5, 96), material(0x78877b), [70, -0.07, 0], null, [-Math.PI / 2, 0, 0]);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(25.8, 0.28, 8, 120), material(0xb9a16f, 0.52, 0.24));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(70, 0.06, 0);
+  scene.add(ring);
+
+  const concrete = material(0x9aa69d);
+  const darkConcrete = material(0x45565a);
+  const gold = material(0xb69b6b, 0.5, 0.25);
+  const cover = [
+    [-9, -7, 4.8, 1.5, 1.2], [8, -9, 4.2, 1.5, 1.2],
+    [-13, 4, 3.8, 1.4, 1.4], [12, 6, 4.4, 1.4, 1.4],
+    [-5, 12, 5.2, 1.5, 1.2], [5, 14, 4.6, 1.5, 1.2],
+    [-16, -10, 3.4, 1.7, 1.1], [16, -2, 3.4, 1.7, 1.1],
+    [0, -15, 6.5, 1.5, 1.1]
+  ];
+  cover.forEach(([x, z, width, height, depth], index) => {
+    trainingCoverMeshes.push(box(scene, 70 + x, height / 2, z, width, height, depth, index % 2 ? darkConcrete : concrete));
+    trainingCoverMeshes.push(box(scene, 70 + x, height + 0.06, z, width + 0.12, 0.12, depth + 0.12, gold));
+    trainingCoverBounds.push({ x: 70 + x, z, halfWidth: width / 2 + 0.06, halfDepth: depth / 2 + 0.06 });
+  });
+
+  const tower = material(0x35484e);
+  for (const [x, z] of [[-22, -20], [22, -20], [-22, 20], [22, 20]]) {
+    trainingCoverMeshes.push(box(scene, 70 + x, 2.6, z, 1.6, 5.2, 1.6, tower));
+    trainingCoverMeshes.push(box(scene, 70 + x, 5.35, z, 2.2, 0.2, 2.2, gold));
+    trainingCoverBounds.push({ x: 70 + x, z, halfWidth: 1.1, halfDepth: 1.1 });
+  }
+
+  INNER_OBSTACLES.forEach((obstacle, index) => {
+    if (clearedObstacles.has(obstacle.id)) return;
+    const angle = index * 2.399963229728653;
+    const radius = 8 + (index % 4) * 3.25;
+    const start = new THREE.Vector3(70 + Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+    roamingObstacles.push(createRoamingObstacle(obstacle, index, start));
+  });
+  const sign = makeLabel("THE INNER STRENGTH TRAINING GROUND");
+  sign.scale.set(12, 1.9, 1);
+  sign.position.set(70, 7.6, -23);
+  scene.add(sign);
+}
+
+function createRoamingObstacle(obstacle, index, start) {
+  const group = new THREE.Group();
+  group.position.copy(start);
+  scene.add(group);
+  const colors = [0x444b60, 0x555064, 0x465b62, 0x5c554c, 0x4a5354];
+  const bodyMaterial = material(colors[index % colors.length], 0.9, 0.02);
+  const headMaterial = material(0x283940, 0.95, 0);
+  const body = addMesh(group, new THREE.CapsuleGeometry(0.42, 0.62, 4, 8), bodyMaterial, [0, 1.03, 0]);
+  body.scale.set(1, 1.12, 0.72);
+  const head = addMesh(group, new THREE.SphereGeometry(0.28, 14, 10), headMaterial, [0, 1.93, 0]);
+  const leftArmNpc = addMesh(group, new THREE.CapsuleGeometry(0.1, 0.44, 3, 6), bodyMaterial, [-0.48, 1.0, 0]);
+  const rightArmNpc = addMesh(group, new THREE.CapsuleGeometry(0.1, 0.44, 3, 6), bodyMaterial, [0.48, 1.0, 0]);
+  leftArmNpc.rotation.z = -0.18;
+  rightArmNpc.rotation.z = 0.18;
+  addMesh(group, new THREE.TorusGeometry(0.52, 0.045, 6, 24), material(0x9b8061), [0, 0.1, 0], null, [Math.PI / 2, 0, 0]);
+  const label = makeLabel(obstacle.name);
+  label.scale.set(4.8, 1.2, 1);
+  label.position.set(0, 2.95, 0);
+  group.add(label);
+  return {
+    id: obstacle.id, name: obstacle.name, group,
+    hitMeshes: [body, head, leftArmNpc, rightArmNpc],
+    baseAngle: Math.atan2(start.z, start.x - 70),
+    orbitRadius: start.distanceTo(new THREE.Vector3(70, 0, 0)),
+    speed: 0.18 + (index % 5) * 0.035,
+    phase: index * 1.37
+  };
 }
 
 function createArchiveMonument(gold, stone, water) {
@@ -410,8 +525,135 @@ function showToast(message) {
   }, 2800);
 }
 
+function updateMissionHud() {
+  if (!$("missionHud")) return;
+  const count = clearedObstacles.size;
+  $("missionCount").textContent = count + " / " + INNER_OBSTACLES.length + " OBSTACLES CLEARED";
+  const percent = Math.round(count / INNER_OBSTACLES.length * 100);
+  $("missionProgressBar").setAttribute("data-progress", String(Math.round(percent / 5) * 5));
+  $("missionRemaining").textContent = count === INNER_OBSTACLES.length
+    ? "ALL OBSTACLES CLEARED · LEVEL 05 UNLOCKED"
+    : (INNER_OBSTACLES.length - count) + " INNER OBSTACLES REMAIN";
+  $("missionHud").hidden = !trainingMode;
+  $("shootButton").hidden = !trainingMode;
+  $("missionExitButton").hidden = !trainingMode;
+  const questCard = document.querySelector(".quest-card");
+  const controlsNote = document.querySelector(".controls-note");
+  if (questCard) questCard.hidden = trainingMode;
+  if (controlsNote) controlsNote.hidden = trainingMode;
+  const crosshair = document.querySelector(".crosshair");
+  if (crosshair) crosshair.classList.toggle("mission-crosshair", trainingMode);
+}
+
+function enterTrainingGround() {
+  if (trainingMode || !started || anyPanelOpen()) return;
+  trainingMode = true;
+  clearKeys();
+  player.position.set(70, 0, 22);
+  player.rotation.y = Math.PI;
+  yaw = Math.PI;
+  pitch = 0.12;
+  camera.position.set(70, 4, 31);
+  cameraTarget.set(70, 1.4, -2);
+  scene.fog.near = 90;
+  scene.fog.far = 180;
+  $("locationName").textContent = "LEVEL 05 · INNER STRENGTH";
+  updateMissionHud();
+  showToast("LEVEL 05 · FIND THE TWENTY INNER OBSTACLES");
+}
+
+function leaveTrainingGround() {
+  if (!trainingMode) return;
+  trainingMode = false;
+  clearKeys();
+  player.position.set(0, 0, 12.5);
+  player.rotation.y = 0;
+  yaw = 0;
+  pitch = 0.2;
+  scene.fog.near = 48;
+  scene.fog.far = 112;
+  $("locationName").textContent = "THE CITY OF CURIOSITY";
+  updateMissionHud();
+  showToast("RETURNED TO THE CITY OF CURIOSITY");
+}
+
+function updateRoamingObstacles(delta, time) {
+  roamingObstacles.forEach((npc) => {
+    const angle = time * npc.speed + npc.baseAngle;
+    const sway = Math.sin(time * 1.1 + npc.phase) * 2.15;
+    const drift = Math.cos(time * 0.77 + npc.phase) * 1.5;
+    const radius = Math.max(6, npc.orbitRadius + sway);
+    npc.group.position.x = 70 + Math.cos(angle) * radius + drift;
+    npc.group.position.z = Math.sin(angle) * (radius * 0.72) + Math.sin(time * 0.54 + npc.phase) * 1.2;
+    npc.group.rotation.y = Math.atan2(70 - npc.group.position.x, -npc.group.position.z) + Math.sin(time + npc.phase) * 0.25;
+    npc.group.position.y = 0.05 + Math.sin(time * 2 + npc.phase) * 0.1;
+  });
+}
+
+function shootAtCrosshair() {
+  if (!trainingMode || !started || anyPanelOpen() || shotCooldown > 0) return;
+  shotCooldown = 0.22;
+  shotRaycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hitMeshes = [...trainingCoverMeshes, ...roamingObstacles.flatMap((npc) => npc.hitMeshes)];
+  const hits = shotRaycaster.intersectObjects(hitMeshes, false);
+  const origin = camera.position.clone();
+  const destination = hits.length
+    ? hits[0].point.clone()
+    : origin.clone().add(shotRaycaster.ray.direction.clone().multiplyScalar(34));
+  const beamGeometry = new THREE.BufferGeometry().setFromPoints([origin, destination]);
+  const beam = new THREE.Line(beamGeometry, new THREE.LineBasicMaterial({ color: 0xb8e6d4, transparent: true, opacity: 0.9 }));
+  scene.add(beam);
+  window.setTimeout(() => {
+    scene.remove(beam);
+    beam.geometry.dispose();
+    beam.material.dispose();
+  }, 95);
+
+  if (!hits.length) {
+    showToast("MISSED · KEEP YOUR AIM STEADY");
+    return;
+  }
+  const target = roamingObstacles.find((npc) => npc.hitMeshes.includes(hits[0].object));
+  if (!target) {
+    showToast("COVER BLOCKED · FIND A CLEAR LINE OF SIGHT");
+    return;
+  }
+  clearedObstacles.add(target.id);
+  scene.remove(target.group);
+  target.group.traverse((part) => {
+    if (part.geometry) part.geometry.dispose();
+    if (part.material) {
+      if (Array.isArray(part.material)) part.material.forEach((item) => item.dispose());
+      else part.material.dispose();
+    }
+  });
+  roamingObstacles = roamingObstacles.filter((npc) => npc.id !== target.id);
+  saveProgress();
+  updateMissionHud();
+  showToast("OBSTACLE OVERCOME · " + target.name.toUpperCase());
+  if (clearedObstacles.size === INNER_OBSTACLES.length) window.setTimeout(completeTrainingMission, 850);
+}
+
+function completeTrainingMission() {
+  if (clearedObstacles.size !== INNER_OBSTACLES.length) return;
+  trainingMode = false;
+  scene.fog.near = 48;
+  scene.fog.far = 112;
+  player.position.set(0, 0, 12.5);
+  player.rotation.y = 0;
+  yaw = 0;
+  pitch = 0.2;
+  updateMissionHud();
+  saveProgress();
+  updateProgress();
+  showToast("20 / 20 OVERCOME · LEVEL 05 UNLOCKED");
+  window.setTimeout(() => {
+    if (started && !anyPanelOpen()) openChapter("future");
+  }, 1100);
+}
+
 function updateProgress() {
-  const status = getJourneyStatus(discovered, puzzleSolved);
+  const status = getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length);
   const percent = Math.round(status.totalDiscovered / status.totalChapters * 100);
   const visualPercent = Math.min(100, Math.max(0, Math.round(percent / 5) * 5));
   $("progressBar").setAttribute("data-progress", String(visualPercent));
@@ -422,8 +664,8 @@ function updateProgress() {
     $("questTitle").textContent = "A journey, still unfolding";
     $("questDescription").textContent = "You have explored every chapter. The next one belongs to the future.";
   } else if (status.futureUnlocked && !discovered.has("future")) {
-    $("questTitle").textContent = "The final chapter is open";
-    $("questDescription").textContent = "Find The Future pavilion and discover the vision ahead.";
+    $("questTitle").textContent = "LEVEL 05 UNLOCKED · MY FUTURE AMBITIONS";
+    $("questDescription").textContent = "You faced all twenty inner obstacles. Enter My Future Ambitions to explore what you want to build.";
   } else if (status.futureUnlocked && !status.isComplete) {
     const remaining = Math.max(0, status.totalChapters - status.totalDiscovered);
     $("questTitle").textContent = "Keep exploring";
@@ -505,8 +747,8 @@ function appendList(container, headingText, items) {
 
 function openChapter(id) {
   const chapter = chapters.find((entry) => entry.id === id);
-  if (!chapter || !canOpenChapter(id, puzzleSolved)) {
-    showToast("This chapter is still sealed. Complete the Archive reflection first.");
+  if (!chapter || !canOpenChapter(id, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length)) {
+    showToast("This chapter is still sealed. Clear all twenty Inner Strength obstacles to unlock Level 05.");
     return;
   }
 
@@ -520,7 +762,9 @@ function openChapter(id) {
   updateProgress();
   clearKeys();
 
-  $("panelIndex").textContent = "CHAPTER " + chapter.number + " / " + chapters.length;
+  $("panelIndex").textContent = id === "future"
+    ? "LEVEL 05 · MY FUTURE AMBITIONS"
+    : "CHAPTER " + chapter.number + " / " + chapters.length;
   $("panelCategory").textContent = chapter.category;
   $("panelTitle").textContent = chapter.title;
   $("panelFootnote").textContent = chapter.footnote || "A CHAPTER IN AN ONGOING JOURNEY";
@@ -573,7 +817,7 @@ function clearPuzzleFeedback() {
 }
 
 function openPuzzle() {
-  const status = getJourneyStatus(discovered, puzzleSolved);
+  const status = getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length);
   if (!status.canOpenArchivePuzzle) {
     showToast("Discover " + DISCOVERY_GOAL + " chapters, then return to the central archive.");
     return;
@@ -601,13 +845,16 @@ function answerPuzzle(answer) {
     button.disabled = true;
   });
   $("puzzlePanel").querySelector(".panel-close").disabled = true;
-  feedback.textContent = "Correct. Principles give achievement its meaning. The final chapter is now open.";
+  feedback.textContent = "Correct. Principles give achievement its meaning. The Archive reflection is complete; Level 05 still requires all twenty inner obstacles to be cleared.";
 
   window.setTimeout(() => {
     $("puzzlePanel").hidden = true;
     solvingPuzzle = false;
-    showToast("NEW CHAPTER UNLOCKED · THE FUTURE");
-    openChapter("future");
+    $("puzzlePanel").querySelector(".panel-close").disabled = false;
+    document.querySelectorAll(".puzzle-option").forEach((button) => {
+      button.disabled = false;
+    });
+    showToast("ARCHIVE REFLECTION COMPLETE · LEVEL 05 REMAINS SEALED");
   }, 950);
 }
 
@@ -622,14 +869,15 @@ function openJournal() {
     const name = document.createElement("span");
     name.textContent = chapter.number + " · " + chapter.name;
     const state = document.createElement("strong");
+    const missionComplete = clearedObstacles.size === INNER_OBSTACLES.length;
     state.textContent = discovered.has(chapter.id)
       ? "DISCOVERED"
-      : (chapter.locked && !puzzleSolved ? "SEALED" : "UNDISCOVERED");
+      : (chapter.locked && !missionComplete ? "SEALED" : "UNDISCOVERED");
     row.append(name, state);
     content.appendChild(row);
   });
 
-  const status = getJourneyStatus(discovered, puzzleSolved);
+  const status = getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length);
   const archive = document.createElement("div");
   archive.className = "journal-row";
   const archiveName = document.createElement("span");
@@ -638,6 +886,17 @@ function openJournal() {
   archiveState.textContent = puzzleSolved ? "SOLVED" : (status.canOpenArchivePuzzle ? "READY" : "LOCKED");
   archive.append(archiveName, archiveState);
   content.appendChild(archive);
+
+  const mission = document.createElement("div");
+  mission.className = "journal-row";
+  const missionName = document.createElement("span");
+  missionName.textContent = "LEVEL 05 · Inner Strength";
+  const missionState = document.createElement("strong");
+  missionState.textContent = status.missionComplete
+    ? "COMPLETE · 20 / 20"
+    : "IN PROGRESS · " + clearedObstacles.size + " / 20";
+  mission.append(missionName, missionState);
+  content.appendChild(mission);
 
   const note = document.createElement("p");
   note.className = "journal-note";
@@ -663,8 +922,9 @@ function closestInteraction() {
   let bestDistance = INTERACTION_RANGE;
 
   for (const item of interactive) {
-    if (item.type === "chapter" && !canOpenChapter(item.id, puzzleSolved)) continue;
+    if (item.type === "chapter" && !canOpenChapter(item.id, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length)) continue;
     if (item.type === "archive" && puzzleSolved) continue;
+    if (item.type === "mission" && (trainingMode || clearedObstacles.size === INNER_OBSTACLES.length)) continue;
 
     const distance = player.position.distanceTo(item.position);
     if (distance < bestDistance) {
@@ -687,10 +947,14 @@ function interact() {
     openChapter(item.id);
     return;
   }
+  if (item.type === "mission") {
+    enterTrainingGround();
+    return;
+  }
   if (item.type === "archive") {
-    if (!getJourneyStatus(discovered, puzzleSolved).canOpenArchivePuzzle) {
+    if (!getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length).canOpenArchivePuzzle) {
       const remaining = Math.max(0, DISCOVERY_GOAL -
-        getJourneyStatus(discovered, puzzleSolved).nonFinalCount);
+        getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length).nonFinalCount);
       showToast("The archive is quiet. Discover " + remaining + " more chapter(s), then return.");
       return;
     }
@@ -699,6 +963,27 @@ function interact() {
 }
 
 function resolveCollisions(position) {
+  if (trainingMode) {
+    for (const cover of trainingCoverBounds) {
+      const dx = position.x - cover.x;
+      const dz = position.z - cover.z;
+      const overlapX = cover.halfWidth + PLAYER_BODY_RADIUS - Math.abs(dx);
+      const overlapZ = cover.halfDepth + PLAYER_BODY_RADIUS - Math.abs(dz);
+      if (overlapX > 0 && overlapZ > 0) {
+        if (overlapX < overlapZ) position.x += (dx < 0 ? -1 : 1) * overlapX;
+        else position.z += (dz < 0 ? -1 : 1) * overlapZ;
+      }
+    }
+    const dx = position.x - 70;
+    const dz = position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > 23) {
+      const scale = 23 / distance;
+      position.x = 70 + dx * scale;
+      position.z = dz * scale;
+    }
+    return position;
+  }
   // Resolve against the actual pavilion wall segments in each pavilion's local space.
   for (const item of interactive) {
     if (item.type !== "chapter" || !item.group) continue;
@@ -816,15 +1101,28 @@ function updatePlayer(delta) {
   const puzzleButton = $("puzzleButton");
   interactButton.hidden = !nearest || nearest.type === "archive";
   puzzleButton.hidden = !nearest || nearest.type !== "archive" ||
-    !getJourneyStatus(discovered, puzzleSolved).canOpenArchivePuzzle;
+    !getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length).canOpenArchivePuzzle;
 
-  if (nearest && nearest.type === "chapter") {
+  if (trainingMode) {
+    interactButton.hidden = true;
+    puzzleButton.hidden = true;
+    $("nearbyHint").hidden = true;
+    $("locationName").textContent = "LEVEL 05 · INNER STRENGTH";
+    updateMissionHud();
+    return;
+  }
+
+  if (nearest && nearest.type === "mission") {
+    $("interactLabel").textContent = "ENTER TRAINING GROUND";
+    $("nearbyText").textContent = "LEVEL 05 · FACE YOUR INNER OBSTACLES";
+    $("locationName").textContent = "THE INNER STRENGTH GATE";
+  } else if (nearest && nearest.type === "chapter") {
     $("interactLabel").textContent = discovered.has(nearest.id) ? "REVISIT CHAPTER" : "DISCOVER CHAPTER";
     $("nearbyText").textContent = nearest.chapter.name +
       (discovered.has(nearest.id) ? " · REVISIT" : " · DISCOVER");
     $("locationName").textContent = nearest.chapter.name.toUpperCase();
   } else if (nearest && nearest.type === "archive") {
-    const ready = getJourneyStatus(discovered, puzzleSolved).canOpenArchivePuzzle;
+    const ready = getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length).canOpenArchivePuzzle;
     $("nearbyText").textContent = ready ? "OPEN THE ARCHIVE REFLECTION" : "THE ARCHIVE · RETURN AFTER EXPLORING";
     $("locationName").textContent = "THE CENTRAL ARCHIVE";
   } else {
@@ -849,7 +1147,15 @@ function updateCamera(delta) {
     player.position.z - Math.cos(yaw) * distance
   );
   camera.position.lerp(desired, 1 - Math.pow(0.001, delta));
-  cameraTarget.set(player.position.x, player.position.y + 1.25, player.position.z);
+  if (trainingMode) {
+    cameraTarget.set(
+      player.position.x + Math.sin(yaw) * 24,
+      player.position.y + 1.45,
+      player.position.z + Math.cos(yaw) * 24
+    );
+  } else {
+    cameraTarget.set(player.position.x, player.position.y + 1.25, player.position.z);
+  }
   camera.lookAt(cameraTarget);
 }
 
@@ -860,6 +1166,11 @@ function animate(now = 0) {
   const delta = Math.min(clockStep.getDelta(), 0.04);
   updatePlayer(delta);
   updateCamera(delta);
+  shotCooldown = Math.max(0, shotCooldown - delta);
+  if (trainingMode) {
+    updateRoamingObstacles(delta, now * 0.001);
+    updateMissionHud();
+  }
 
   const time = now * 0.001;
   markerObjects.forEach((marker, index) => {
@@ -879,18 +1190,29 @@ function beginGame() {
   pitch = 0.2;
   camera.position.set(0, 4, 3);
   updateProgress();
+  updateMissionHud();
   clockStep.start();
   showToast("WELCOME TO PUNE · YOUR JOURNEY BEGINS");
   window.setTimeout(() => {
-    if (started) showToast("Explore the chapter pavilions. Walk close and press E to discover.");
-  }, 2500);
+    if (!started) return;
+    if (clearedObstacles.size === INNER_OBSTACLES.length && !discovered.has("future")) {
+      openChapter("future");
+      return;
+    }
+    showToast("Explore the chapter pavilions. Walk close and press E to discover.");
+  }, 1100);
 }
 
 function returnHome() {
   // Do not unmount the world while the final puzzle transition is still resolving.
   if (solvingPuzzle) return;
   started = false;
+  trainingMode = false;
   closePanels();
+  updateMissionHud();
+  $("missionHud").hidden = true;
+  $("shootButton").hidden = true;
+  $("missionExitButton").hidden = true;
   clearKeys();
   $("game").hidden = true;
   $("intro").hidden = false;
@@ -916,6 +1238,10 @@ function bindControls() {
       event.preventDefault();
       interact();
     }
+    if ((event.code === "Space" || event.code === "Enter") && !event.repeat && trainingMode) {
+      event.preventDefault();
+      shootAtCrosshair();
+    }
     if (event.code === "Escape") {
       event.preventDefault();
       closePanels();
@@ -930,6 +1256,8 @@ function bindControls() {
   canvas.addEventListener("pointerdown", (event) => {
     if (!started || anyPanelOpen()) return;
     dragging = true;
+    pointerDragged = false;
+    pointerStart = { x: event.clientX, y: event.clientY };
     lastPointer = { x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   });
@@ -937,14 +1265,23 @@ function bindControls() {
     if (!dragging || anyPanelOpen()) return;
     const dx = event.clientX - lastPointer.x;
     const dy = event.clientY - lastPointer.y;
+    if (pointerStart && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 5) pointerDragged = true;
     lastPointer = { x: event.clientX, y: event.clientY };
     yaw -= dx * 0.0045;
     pitch = THREE.MathUtils.clamp(pitch - dy * 0.0028, -0.28, 0.72);
   });
   const stopDrag = () => { dragging = false; };
-  canvas.addEventListener("pointerup", stopDrag);
-  canvas.addEventListener("pointercancel", stopDrag);
-  canvas.addEventListener("lostpointercapture", stopDrag);
+  canvas.addEventListener("pointerup", () => {
+    if (trainingMode && pointerStart && !pointerDragged) shootAtCrosshair();
+    pointerStart = null;
+    stopDrag();
+  });
+  const cancelDrag = () => {
+    pointerStart = null;
+    stopDrag();
+  };
+  canvas.addEventListener("pointercancel", cancelDrag);
+  canvas.addEventListener("lostpointercapture", cancelDrag);
 
   $("startButton").addEventListener("click", beginGame);
   $("homeButton").addEventListener("click", (event) => {
@@ -954,6 +1291,8 @@ function bindControls() {
   $("interactButton").addEventListener("click", interact);
   $("puzzleButton").addEventListener("click", openPuzzle);
   $("journalButton").addEventListener("click", openJournal);
+  $("shootButton").addEventListener("click", shootAtCrosshair);
+  $("missionExitButton").addEventListener("click", leaveTrainingGround);
   $("continueButton").addEventListener("click", closePanels);
 
   document.querySelectorAll("[data-close]").forEach((element) => {
@@ -994,6 +1333,8 @@ function boot() {
   const saved = readSavedProgress();
   discovered = saved.discovered;
   puzzleSolved = saved.puzzleSolved;
+  clearedObstacles = saved.clearedObstacles || new Set();
+  trainingMode = false;
 
   try {
     createEnvironment();
