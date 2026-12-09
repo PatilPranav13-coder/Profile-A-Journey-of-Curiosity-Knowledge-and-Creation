@@ -78,3 +78,16 @@ test("private repositories are excluded from the public project link allowlist",
   assert.doesNotMatch(security, /satellite-conjunction-ai-lab/);
   assert.match(content, /access: "private"/);
 });
+
+
+test("Level 05 HUD and shooting path remain compatible with strict CSP", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
+  assert.match(html, /id="missionHud"/);
+  assert.match(html, /id="shootButton"/);
+  assert.match(html, /id="missionExitButton"/);
+  assert.match(game, /shotRaycaster\.intersectObjects/);
+  assert.match(game, /trainingCoverMeshes/);
+  assert.match(game, /INNER_OBSTACLES\.length/);
+  assert.doesNotMatch(game, /\.style\.[A-Za-z_$][\w$]*\s*=/);
+});
