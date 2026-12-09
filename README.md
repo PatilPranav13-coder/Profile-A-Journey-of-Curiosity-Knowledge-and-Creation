@@ -67,3 +67,7 @@ GitHub Pages does not let this repository configure arbitrary HTTP response head
 
 ### Level 05 — Inner Strength
 The interactive training ground contains 20 roaming, named obstacle figures representing challenges such as fear, lack of confidence and self-doubt. Use WASD to move, drag to aim, and click or press Space to tag targets. Arena cover blocks movement and line-of-sight. Each cleared target is saved locally. Only a validated 20/20 clear unlocks **My Future Ambitions**.
+
+
+### Level 05 progression and runtime
+The Inner Strength gate is locked until the Archive reflection has been solved. Entering the training ground then clears twenty named obstacles; only after all twenty are cleared does Level 05 unlock the My Future Ambitions chapter. The render loop runs only during active gameplay, pauses for story panels and hidden browser tabs, and resumes on return. Training shots are limited to the training arena's raycast distance.
