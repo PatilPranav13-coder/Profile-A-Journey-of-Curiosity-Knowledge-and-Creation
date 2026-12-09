@@ -39,7 +39,7 @@ test("unsafe schemes, hosts, credentials, ports, queries, fragments and paths ar
   }
 });
 
-test("HTML uses a restrictive CSP without inline scripts, styles or import maps", async () => {
+test("HTML uses a restrictive CSP with no inline scripts, styles or import maps", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /http-equiv="Content-Security-Policy"/);
   assert.match(html, /default-src 'self'/);
@@ -72,7 +72,7 @@ test("Three.js and GitHub Actions dependencies are pinned", async () => {
   assert.match(workflow, /persist-credentials: false/);
 });
 
-test("private project repositories are excluded from the public link allowlist", async () => {
+test("private repositories are excluded from the public project link allowlist", async () => {
   const security = await readFile(new URL("../src/security.js", import.meta.url), "utf8");
   const content = await readFile(new URL("../src/content.js", import.meta.url), "utf8");
   assert.doesNotMatch(security, /satellite-conjunction-ai-lab/);
