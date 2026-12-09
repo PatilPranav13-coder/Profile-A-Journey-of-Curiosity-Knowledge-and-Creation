@@ -9,6 +9,7 @@ import {
   parseProgressPayload,
   getJourneyStatus,
   canOpenChapter,
+  canEnterTrainingGround,
   INNER_OBSTACLES,
   INNER_OBSTACLE_IDS
 } from "../src/progress.js";
@@ -157,4 +158,24 @@ test("archive puzzle alone cannot unlock Level 05", () => {
   assert.equal(progress.missionComplete, false);
   assert.equal(progress.discovered.has("future"), false);
   assert.equal(canOpenChapter("future", true, false), false);
+});
+
+
+test("Level 05 training ground requires the Archive reflection", () => {
+  assert.equal(canEnterTrainingGround(false, false), false);
+  assert.equal(canEnterTrainingGround("true", false), false);
+  assert.equal(canEnterTrainingGround(true, false), true);
+  assert.equal(canEnterTrainingGround(true, true), false);
+});
+
+test("Archive reflection alone cannot clear or unlock the training mission", () => {
+  const progress = normaliseProgress({
+    discovered: ["beginning", "academy", "curiosity", "research"],
+    puzzleSolved: true,
+    clearedObstacles: INNER_OBSTACLE_IDS.slice(0, 19)
+  });
+  assert.equal(progress.puzzleSolved, true);
+  assert.equal(progress.missionComplete, false);
+  assert.equal(canEnterTrainingGround(progress.puzzleSolved, progress.missionComplete), true);
+  assert.equal(canOpenChapter("future", progress.puzzleSolved, progress.missionComplete), false);
 });
