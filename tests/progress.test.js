@@ -139,3 +139,16 @@ test("mission progress rejects unknown target IDs and malformed records", () => 
   assert.deepEqual([...progress.clearedObstacles], ["fear"]);
   assert.equal(progress.missionComplete, false);
 });
+
+
+test("archive puzzle alone cannot unlock Level 05", () => {
+  const progress = normaliseProgress({
+    discovered: ["beginning", "academy", "curiosity", "research", "future"],
+    puzzleSolved: true,
+    clearedObstacles: INNER_OBSTACLE_IDS.slice(0, 19)
+  });
+  assert.equal(progress.puzzleSolved, true);
+  assert.equal(progress.missionComplete, false);
+  assert.equal(progress.discovered.has("future"), false);
+  assert.equal(canOpenChapter("future", true, false), false);
+});
