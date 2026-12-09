@@ -55,6 +55,13 @@
         <div class="progress-caption"><span id="progressText">0 / 4 CHAPTERS</span><span id="progressPercent">0%</span></div>
       </aside>
 
+      <aside id="missionHud" class="mission-hud" hidden>
+        <div class="mission-kicker">LEVEL 05 · INNER STRENGTH</div>
+        <div class="mission-count" id="missionCount">0 / 20 OBSTACLES CLEARED</div>
+        <div class="mission-progress"><span id="missionProgressBar" data-progress="0"></span></div>
+        <div id="missionRemaining" class="mission-remaining">20 INNER OBSTACLES REMAIN</div>
+        <p>Search the training ground. Aim with the crosshair and tag each moving obstacle.</p>
+      </aside>
       <div class="crosshair" aria-hidden="true"><span></span></div>
       <div id="nearbyHint" class="nearby-hint" aria-live="polite" hidden><span class="keycap">E</span><span id="nearbyText">Explore chapter</span></div>
       <div class="controls-note"><span>W A S D</span> MOVE <i>·</i> <span>DRAG</span> LOOK <i>·</i> <span>E</span> INTERACT <i>·</i> <span>J</span> JOURNAL</div>
@@ -66,6 +73,8 @@
 
       <button id="interactButton" class="interact-button" aria-label="Discover the nearby chapter" hidden><span class="keycap">E</span> <span id="interactLabel">DISCOVER CHAPTER</span> <b>↗</b></button>
       <button id="puzzleButton" class="puzzle-button" aria-label="Open the central archive reflection" hidden>OPEN THE ARCHIVE <span>↗</span></button>
+      <button id="shootButton" class="shoot-button" aria-label="Tag the targeted inner obstacle" hidden>TAG TARGET</button>
+      <button id="missionExitButton" class="mission-exit-button" hidden>RETURN TO PLAZA</button>
 
       <div class="discovery-toast" id="discoveryToast" role="status" aria-live="polite" hidden></div>
       <div class="screen-vignette" aria-hidden="true"></div>
