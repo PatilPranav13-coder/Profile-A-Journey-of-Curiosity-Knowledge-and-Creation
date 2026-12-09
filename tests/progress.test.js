@@ -179,3 +179,16 @@ test("Archive reflection alone cannot clear or unlock the training mission", () 
   assert.equal(canEnterTrainingGround(progress.puzzleSolved, progress.missionComplete), true);
   assert.equal(canOpenChapter("future", progress.puzzleSolved, progress.missionComplete), false);
 });
+
+
+test("cleared obstacle records are ignored until the Archive reflection is solved", () => {
+  const tampered = normaliseProgress({
+    discovered: ["beginning", "academy", "curiosity", "research"],
+    puzzleSolved: false,
+    clearedObstacles: INNER_OBSTACLE_IDS
+  });
+  assert.equal(tampered.clearedObstacles.size, 0);
+  assert.equal(tampered.missionComplete, false);
+  assert.equal(canEnterTrainingGround(tampered.puzzleSolved, tampered.missionComplete), false);
+  assert.equal(canOpenChapter("future", tampered.puzzleSolved, tampered.missionComplete), false);
+});
