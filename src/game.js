@@ -5,8 +5,10 @@ import {
   INNER_OBSTACLES,
   parseProgressPayload,
   getJourneyStatus,
-  canOpenChapter
+  canOpenChapter,
+  canEnterTrainingGround
 } from "./progress.js";
+import { shouldRunRenderLoop } from "./runtime.js";
 import { getTrustedProjectUrl } from "./security.js";
 
 const $ = (id) => document.getElementById(id);
@@ -45,16 +47,27 @@ function readSavedProgress() {
     if (raw === null) return empty;
 
     const progress = parseProgressPayload(raw);
-    if (usingLegacyKey && progress) {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        discovered: [...progress.discovered],
-        puzzleSolved: progress.puzzleSolved,
-        clearedObstacles: [...progress.clearedObstacles],
-        version: 3
-      }));
-      localStorage.removeItem(LEGACY_SAVE_KEY);
+    if (!progress) {
+      // Corrupt or oversized state is discarded; local storage is not trusted.
+      try { localStorage.removeItem(usingLegacyKey ? LEGACY_SAVE_KEY : SAVE_KEY); } catch {}
+      return empty;
     }
-    return progress || empty;
+
+    if (usingLegacyKey) {
+      // A migration write failure must not discard already validated session data.
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          discovered: [...progress.discovered],
+          puzzleSolved: progress.puzzleSolved,
+          clearedObstacles: [...progress.clearedObstacles],
+          version: 3
+        }));
+        localStorage.removeItem(LEGACY_SAVE_KEY);
+      } catch (migrationError) {
+        console.warn("Could not migrate legacy progress; continuing with validated session data.", migrationError);
+      }
+    }
+    return progress;
   } catch (error) {
     console.warn("Saved progress is unavailable. Starting a session-only journey.", error);
     return empty;
@@ -204,7 +217,12 @@ function createEnvironment() {
   window.addEventListener("resize", onResize, { passive: true });
   window.addEventListener("blur", clearKeys);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) clearKeys();
+    if (document.hidden) {
+      clearKeys();
+      stopRenderLoop();
+    } else {
+      startRenderLoop();
+    }
   });
 }
 
@@ -525,8 +543,12 @@ function showToast(message) {
   }, 2800);
 }
 
+let lastMissionHudState = null;
 function updateMissionHud() {
   if (!$("missionHud")) return;
+  const stateKey = (trainingMode ? "active:" : "inactive:") + clearedObstacles.size;
+  if (stateKey === lastMissionHudState) return;
+  lastMissionHudState = stateKey;
   const count = clearedObstacles.size;
   $("missionCount").textContent = count + " / " + INNER_OBSTACLES.length + " OBSTACLES CLEARED";
   const percent = Math.round(count / INNER_OBSTACLES.length * 100);
@@ -547,7 +569,15 @@ function updateMissionHud() {
 
 function enterTrainingGround() {
   if (trainingMode || !started || anyPanelOpen()) return;
+  if (!canEnterTrainingGround(puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length)) {
+    showToast("Complete the Archive reflection before entering Level 05.");
+    return;
+  }
   trainingMode = true;
+  shotCooldown = 0;
+  pointerStart = null;
+  pointerDragged = false;
+  dragging = false;
   clearKeys();
   player.position.set(70, 0, 22);
   player.rotation.y = Math.PI;
@@ -565,6 +595,10 @@ function enterTrainingGround() {
 function leaveTrainingGround() {
   if (!trainingMode) return;
   trainingMode = false;
+  shotCooldown = 0;
+  pointerStart = null;
+  pointerDragged = false;
+  dragging = false;
   clearKeys();
   player.position.set(0, 0, 12.5);
   player.rotation.y = 0;
@@ -574,6 +608,7 @@ function leaveTrainingGround() {
   scene.fog.far = 112;
   $("locationName").textContent = "THE CITY OF CURIOSITY";
   updateMissionHud();
+  updateProgress();
   showToast("RETURNED TO THE CITY OF CURIOSITY");
 }
 
@@ -593,6 +628,8 @@ function updateRoamingObstacles(delta, time) {
 function shootAtCrosshair() {
   if (!trainingMode || !started || anyPanelOpen() || shotCooldown > 0) return;
   shotCooldown = 0.22;
+  shotRaycaster.near = 0.1;
+  shotRaycaster.far = 40;
   shotRaycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   const hitMeshes = [...trainingCoverMeshes, ...roamingObstacles.flatMap((npc) => npc.hitMeshes)];
   const hits = shotRaycaster.intersectObjects(hitMeshes, false);
@@ -631,11 +668,17 @@ function shootAtCrosshair() {
   saveProgress();
   updateMissionHud();
   showToast("OBSTACLE OVERCOME · " + target.name.toUpperCase());
-  if (clearedObstacles.size === INNER_OBSTACLES.length) window.setTimeout(completeTrainingMission, 850);
+  if (clearedObstacles.size === INNER_OBSTACLES.length) {
+    window.setTimeout(() => {
+      if (started && trainingMode && clearedObstacles.size === INNER_OBSTACLES.length) {
+        completeTrainingMission();
+      }
+    }, 850);
+  }
 }
 
 function completeTrainingMission() {
-  if (clearedObstacles.size !== INNER_OBSTACLES.length) return;
+  if (!started || !trainingMode || clearedObstacles.size !== INNER_OBSTACLES.length) return;
   trainingMode = false;
   scene.fog.near = 48;
   scene.fog.far = 112;
@@ -663,6 +706,9 @@ function updateProgress() {
   if (status.isComplete) {
     $("questTitle").textContent = "A journey, still unfolding";
     $("questDescription").textContent = "You have explored every chapter. The next one belongs to the future.";
+  } else if (puzzleSolved && !status.missionComplete) {
+    $("questTitle").textContent = "Level 05 · Inner Strength";
+    $("questDescription").textContent = "The Archive reflection is complete. Enter the training ground and clear all twenty obstacles to unlock My Future Ambitions.";
   } else if (status.futureUnlocked && !discovered.has("future")) {
     $("questTitle").textContent = "LEVEL 05 UNLOCKED · MY FUTURE AMBITIONS";
     $("questDescription").textContent = "You faced all twenty inner obstacles. Enter My Future Ambitions to explore what you want to build.";
@@ -805,6 +851,7 @@ function openChapter(id) {
 
   $("panelLinks").replaceChildren();
   $("storyPanel").hidden = false;
+  stopRenderLoop();
   $("storyPanel").querySelector(".panel-close").focus();
 }
 
@@ -825,6 +872,7 @@ function openPuzzle() {
   clearKeys();
   clearPuzzleFeedback();
   $("puzzlePanel").hidden = false;
+  stopRenderLoop();
   $("puzzlePanel").querySelector(".panel-close").focus();
 }
 
@@ -904,6 +952,7 @@ function openJournal() {
   content.appendChild(note);
 
   $("journalPanel").hidden = false;
+  stopRenderLoop();
   $("journalPanel").querySelector(".panel-close").focus();
 }
 
@@ -914,7 +963,10 @@ function closePanels() {
   $("puzzlePanel").hidden = true;
   $("journalPanel").hidden = true;
   if (wasOpen) clearKeys();
-  if (started) renderer.domElement.focus({ preventScroll: true });
+  if (started) {
+    renderer.domElement.focus({ preventScroll: true });
+    startRenderLoop();
+  }
 }
 
 function closestInteraction() {
@@ -948,6 +1000,10 @@ function interact() {
     return;
   }
   if (item.type === "mission") {
+    if (!canEnterTrainingGround(puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length)) {
+      showToast("Discover four chapters and complete the Archive reflection before entering Level 05.");
+      return;
+    }
     enterTrainingGround();
     return;
   }
@@ -1113,8 +1169,11 @@ function updatePlayer(delta) {
   }
 
   if (nearest && nearest.type === "mission") {
-    $("interactLabel").textContent = "ENTER TRAINING GROUND";
-    $("nearbyText").textContent = "LEVEL 05 · FACE YOUR INNER OBSTACLES";
+    const gateUnlocked = canEnterTrainingGround(puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length);
+    $("interactLabel").textContent = gateUnlocked ? "ENTER TRAINING GROUND" : "LOCKED · ARCHIVE FIRST";
+    $("nearbyText").textContent = gateUnlocked
+      ? "LEVEL 05 · FACE YOUR INNER OBSTACLES"
+      : "SOLVE THE ARCHIVE REFLECTION TO ENTER LEVEL 05";
     $("locationName").textContent = "THE INNER STRENGTH GATE";
   } else if (nearest && nearest.type === "chapter") {
     $("interactLabel").textContent = discovered.has(nearest.id) ? "REVISIT CHAPTER" : "DISCOVER CHAPTER";
@@ -1159,9 +1218,30 @@ function updateCamera(delta) {
   camera.lookAt(cameraTarget);
 }
 
-function animate(now = 0) {
+function renderLoopCanRun() {
+  return shouldRunRenderLoop({
+    started,
+    rendererReady: Boolean(renderer),
+    documentHidden: document.hidden,
+    panelOpen: anyPanelOpen()
+  });
+}
+
+function stopRenderLoop() {
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = 0;
+}
+
+function startRenderLoop() {
+  if (!renderLoopCanRun() || rafId) return;
+  clockStep.start();
   rafId = requestAnimationFrame(animate);
-  if (!started || !renderer || anyPanelOpen()) return;
+}
+
+function animate(now = 0) {
+  rafId = 0;
+  if (!renderLoopCanRun()) return;
+  rafId = requestAnimationFrame(animate);
 
   const delta = Math.min(clockStep.getDelta(), 0.04);
   updatePlayer(delta);
@@ -1191,7 +1271,7 @@ function beginGame() {
   camera.position.set(0, 4, 3);
   updateProgress();
   updateMissionHud();
-  clockStep.start();
+  startRenderLoop();
   showToast("WELCOME TO PUNE · YOUR JOURNEY BEGINS");
   window.setTimeout(() => {
     if (!started) return;
@@ -1207,7 +1287,14 @@ function returnHome() {
   // Do not unmount the world while the final puzzle transition is still resolving.
   if (solvingPuzzle) return;
   started = false;
+  stopRenderLoop();
   trainingMode = false;
+  scene.fog.near = 48;
+  scene.fog.far = 112;
+  shotCooldown = 0;
+  pointerStart = null;
+  pointerDragged = false;
+  dragging = false;
   closePanels();
   updateMissionHud();
   $("missionHud").hidden = true;
@@ -1320,6 +1407,7 @@ function bindControls() {
 }
 
 function showBootError(error) {
+  stopRenderLoop();
   console.error("The 3D world could not be started:", error);
   const loading = $("loading");
   if (loading) loading.hidden = true;
@@ -1340,7 +1428,6 @@ function boot() {
     createEnvironment();
     bindControls();
     updateProgress();
-    animate();
 
     $("loading").classList.add("is-fading");
     window.setTimeout(() => $("loading")?.remove(), 450);

@@ -2,7 +2,7 @@ name: Validate The Pranav Experience
 
 on:
   push:
-    branches: [main, 'security/**', 'feature/**']
+    branches: [main, 'security/**', 'feature/**', 'audit/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: validate-game
+  group: validate-game-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

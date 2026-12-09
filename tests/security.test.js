@@ -91,3 +91,31 @@ test("Level 05 HUD and shooting path remain compatible with strict CSP", async (
   assert.match(game, /INNER_OBSTACLES\.length/);
   assert.doesNotMatch(game, /\.style\.[A-Za-z_$][\w$]*\s*=/);
 });
+
+
+test("render loop has an explicit lifecycle and does not run during boot", async () => {
+  const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
+  const runtime = await readFile(new URL("../src/runtime.js", import.meta.url), "utf8");
+  assert.match(game, /function startRenderLoop\(/);
+  assert.match(game, /function stopRenderLoop\(/);
+  assert.match(game, /shouldRunRenderLoop\(/);
+  assert.match(game, /cancelAnimationFrame\(rafId\)/);
+  assert.match(game, /stopRenderLoop\(\);[\s\S]*?function boot/);
+  assert.doesNotMatch(game, /function boot\(\)[\s\S]*?animate\(\);/);
+  assert.match(runtime, /documentHidden !== true/);
+  assert.match(runtime, /panelOpen !== true/);
+});
+
+test("training mission requires the Archive reflection and limits raycast distance", async () => {
+  const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
+  const progress = await readFile(new URL("../src/progress.js", import.meta.url), "utf8");
+  assert.match(game, /canEnterTrainingGround\(puzzleSolved/);
+  assert.match(game, /shotRaycaster\.far = 40/);
+  assert.match(game, /SOLVE THE ARCHIVE REFLECTION TO ENTER LEVEL 05/);
+  assert.match(progress, /return puzzleSolved === true && missionComplete !== true/);
+});
+
+test("validation workflow concurrency is isolated per ref", async () => {
+  const workflow = await readFile(new URL("../.github/workflows/pages.yml", import.meta.url), "utf8");
+  assert.match(workflow, /group: validate-game-\$\{\{ github\.ref \}\}/);
+});

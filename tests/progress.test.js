@@ -9,6 +9,7 @@ import {
   parseProgressPayload,
   getJourneyStatus,
   canOpenChapter,
+  canEnterTrainingGround,
   INNER_OBSTACLES,
   INNER_OBSTACLE_IDS
 } from "../src/progress.js";
@@ -43,7 +44,8 @@ test("future stays locked until all twenty mission obstacles are cleared", () =>
   assert.equal(canOpenChapter("beginning", false), true);
   assert.equal(canOpenChapter("not-a-chapter", true), false);
   assert.equal(canOpenChapter("future", true), false);
-  assert.equal(canOpenChapter("future", false, true), true);
+  assert.equal(canOpenChapter("future", false, true), false);
+  assert.equal(canOpenChapter("future", true, true), true);
 });
 
 test("puzzle unlocks only after four non-final discoveries", () => {
@@ -66,7 +68,7 @@ test("stale save data cannot unlock the future before the discovery goal", () =>
 test("unlocking Level 05 is not equivalent to full story completion", () => {
   const progress = normaliseProgress({
     discovered: ["beginning", "academy", "curiosity", "research"],
-    puzzleSolved: false,
+    puzzleSolved: true,
     clearedObstacles: INNER_OBSTACLE_IDS
   });
   const status = getJourneyStatus(progress.discovered, progress.puzzleSolved, progress.missionComplete);
@@ -77,7 +79,7 @@ test("unlocking Level 05 is not equivalent to full story completion", () => {
 test("all seven chapters and the mission are required for full completion", () => {
   const all = normaliseProgress({
     discovered: CHAPTER_IDS,
-    puzzleSolved: false,
+    puzzleSolved: true,
     clearedObstacles: INNER_OBSTACLE_IDS
   });
   assert.equal(getJourneyStatus(all.discovered, all.puzzleSolved, all.missionComplete).isComplete, true);
@@ -120,7 +122,7 @@ test("Level 05 mission defines twenty unique inner obstacles", () => {
 test("19 obstacles keep My Future Ambitions locked and 20 unlock it", () => {
   const nineteen = normaliseProgress({
     discovered: ["beginning", "academy", "curiosity", "research"],
-    puzzleSolved: false,
+    puzzleSolved: true,
     clearedObstacles: INNER_OBSTACLE_IDS.slice(0, 19)
   });
   assert.equal(nineteen.missionComplete, false);
@@ -128,20 +130,23 @@ test("19 obstacles keep My Future Ambitions locked and 20 unlock it", () => {
 
   const twenty = normaliseProgress({
     discovered: ["beginning", "academy", "curiosity", "research"],
-    puzzleSolved: false,
+    puzzleSolved: true,
     clearedObstacles: [...INNER_OBSTACLE_IDS, "unexpected-target"]
   });
   assert.equal(twenty.clearedObstacles.size, 20);
   assert.equal(twenty.missionComplete, true);
-  assert.equal(canOpenChapter("future", false, twenty.missionComplete), true);
+  assert.equal(canOpenChapter("future", true, twenty.missionComplete), true);
   assert.equal(canOpenChapter("future", true, false), false);
-  assert.equal(getJourneyStatus(twenty.discovered, false, twenty.missionComplete).futureUnlocked, true);
+  assert.equal(canOpenChapter("future", false, true), false);
+  assert.equal(getJourneyStatus(twenty.discovered, true, twenty.missionComplete).futureUnlocked, true);
+  assert.equal(getJourneyStatus(twenty.discovered, false, true).futureUnlocked, false);
 });
 
 test("mission progress rejects unknown target IDs and malformed values", () => {
   const progress = normaliseProgress({
+    discovered: ["beginning", "academy", "curiosity", "research"],
     clearedObstacles: ["fear", "made-up-target", 4, null],
-    puzzleSolved: false
+    puzzleSolved: true
   });
   assert.deepEqual([...progress.clearedObstacles], ["fear"]);
   assert.equal(progress.missionComplete, false);
@@ -157,4 +162,46 @@ test("archive puzzle alone cannot unlock Level 05", () => {
   assert.equal(progress.missionComplete, false);
   assert.equal(progress.discovered.has("future"), false);
   assert.equal(canOpenChapter("future", true, false), false);
+});
+
+
+test("Level 05 training ground requires the Archive reflection", () => {
+  assert.equal(canEnterTrainingGround(false, false), false);
+  assert.equal(canEnterTrainingGround("true", false), false);
+  assert.equal(canEnterTrainingGround(true, false), true);
+  assert.equal(canEnterTrainingGround(true, true), false);
+});
+
+test("Archive reflection alone cannot clear or unlock the training mission", () => {
+  const progress = normaliseProgress({
+    discovered: ["beginning", "academy", "curiosity", "research"],
+    puzzleSolved: true,
+    clearedObstacles: INNER_OBSTACLE_IDS.slice(0, 19)
+  });
+  assert.equal(progress.puzzleSolved, true);
+  assert.equal(progress.missionComplete, false);
+  assert.equal(canEnterTrainingGround(progress.puzzleSolved, progress.missionComplete), true);
+  assert.equal(canOpenChapter("future", progress.puzzleSolved, progress.missionComplete), false);
+});
+
+
+test("cleared obstacle records are ignored until the Archive reflection is solved", () => {
+  const tampered = normaliseProgress({
+    discovered: ["beginning", "academy", "curiosity", "research"],
+    puzzleSolved: false,
+    clearedObstacles: INNER_OBSTACLE_IDS
+  });
+  assert.equal(tampered.clearedObstacles.size, 0);
+  assert.equal(tampered.missionComplete, false);
+  assert.equal(canEnterTrainingGround(tampered.puzzleSolved, tampered.missionComplete), false);
+  assert.equal(canOpenChapter("future", tampered.puzzleSolved, tampered.missionComplete), false);
+});
+
+
+test("malformed non-object progress has a complete empty state shape", () => {
+  const progress = normaliseProgress(null);
+  assert.deepEqual([...progress.discovered], []);
+  assert.deepEqual([...progress.clearedObstacles], []);
+  assert.equal(progress.puzzleSolved, false);
+  assert.equal(progress.missionComplete, false);
 });
