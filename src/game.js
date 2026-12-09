@@ -26,6 +26,7 @@ let trainingMode = false;
 let clearedObstacles = new Set();
 let roamingObstacles = [];
 let trainingCoverMeshes = [];
+let trainingCoverBounds = [];
 let shotCooldown = 0;
 let pointerStart = null;
 let pointerDragged = false;
@@ -258,11 +259,13 @@ function createTrainingArena() {
   cover.forEach(([x, z, width, height, depth], index) => {
     trainingCoverMeshes.push(box(scene, 70 + x, height / 2, z, width, height, depth, index % 2 ? darkConcrete : concrete));
     trainingCoverMeshes.push(box(scene, 70 + x, height + 0.06, z, width + 0.12, 0.12, depth + 0.12, gold));
+    trainingCoverBounds.push({ x: 70 + x, z, halfWidth: width / 2 + 0.06, halfDepth: depth / 2 + 0.06 });
   });
   const tower = material(0x35484e);
   for (const [x, z] of [[-22, -20], [22, -20], [-22, 20], [22, 20]]) {
     trainingCoverMeshes.push(box(scene, 70 + x, 2.6, z, 1.6, 5.2, 1.6, tower));
     trainingCoverMeshes.push(box(scene, 70 + x, 5.35, z, 2.2, 0.2, 2.2, gold));
+    trainingCoverBounds.push({ x: 70 + x, z, halfWidth: 1.1, halfDepth: 1.1 });
   }
 
   INNER_OBSTACLES.forEach((obstacle, index) => {
@@ -538,6 +541,10 @@ function updateMissionHud() {
   $("missionHud").hidden = !trainingMode;
   $("shootButton").hidden = !trainingMode;
   $("missionExitButton").hidden = !trainingMode;
+  const questCard = document.querySelector(".quest-card");
+  const controlsNote = document.querySelector(".controls-note");
+  if (questCard) questCard.hidden = trainingMode;
+  if (controlsNote) controlsNote.hidden = trainingMode;
   const crosshair = document.querySelector(".crosshair");
   if (crosshair) crosshair.classList.toggle("mission-crosshair", trainingMode);
 }
@@ -963,6 +970,19 @@ function interact() {
 
 function resolveCollisions(position) {
   if (trainingMode) {
+    for (const cover of trainingCoverBounds) {
+      const coverDx = position.x - cover.x;
+      const coverDz = position.z - cover.z;
+      const overlapX = cover.halfWidth + PLAYER_BODY_RADIUS - Math.abs(coverDx);
+      const overlapZ = cover.halfDepth + PLAYER_BODY_RADIUS - Math.abs(coverDz);
+      if (overlapX > 0 && overlapZ > 0) {
+        if (overlapX < overlapZ) {
+          position.x += (coverDx < 0 ? -1 : 1) * overlapX;
+        } else {
+          position.z += (coverDz < 0 ? -1 : 1) * overlapZ;
+        }
+      }
+    }
     const dx = position.x - 70;
     const dz = position.z;
     const distance = Math.hypot(dx, dz);
@@ -1180,6 +1200,7 @@ function beginGame() {
   pitch = 0.2;
   camera.position.set(0, 4, 3);
   updateProgress();
+  updateMissionHud();
   clockStep.start();
   showToast("WELCOME TO PUNE · YOUR JOURNEY BEGINS");
   window.setTimeout(() => {
@@ -1193,6 +1214,7 @@ function returnHome() {
   started = false;
   trainingMode = false;
   closePanels();
+  updateMissionHud();
   $("missionHud").hidden = true;
   $("shootButton").hidden = true;
   $("missionExitButton").hidden = true;
