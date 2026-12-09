@@ -3,15 +3,19 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { getTrustedProjectUrl } from "../src/security.js";
 
-test("only canonical HTTPS repositories in the approved owner allowlist are accepted", () => {
+test("only canonical HTTPS repositories from the public allowlist are accepted", () => {
   assert.equal(
     getTrustedProjectUrl("https://github.com/PatilPranav13-coder/Medha"),
     "https://github.com/PatilPranav13-coder/Medha"
   );
+  assert.equal(
+    getTrustedProjectUrl("https://github.com/PatilPranav13-coder/satellite-conjunction-ai-lab"),
+    null
+  );
   assert.equal(getTrustedProjectUrl("https://github.com/PatilPranav13-coder/not-approved"), null);
 });
 
-test("unsafe protocols, origins, credentials, ports, query strings and fragments are rejected", () => {
+test("unsafe schemes, hosts, credentials, ports, queries, fragments and paths are rejected", () => {
   const invalid = [
     "javascript:alert(1)",
     "http://github.com/PatilPranav13-coder/Medha",
@@ -23,36 +27,54 @@ test("unsafe protocols, origins, credentials, ports, query strings and fragments
     "https://github.com/PatilPranav13-coder/Medha?redirect=evil",
     "https://github.com/PatilPranav13-coder/Medha#fragment",
     "https://github.com/PatilPranav13-coder/Medha/issues",
+    "https://github.com//PatilPranav13-coder/Medha",
+    "https://github.com/PatilPranav13-coder/Medha/",
     "data:text/html,<script>alert(1)</script>",
     null,
     {},
     "x".repeat(301)
   ];
-  for (const input of invalid) assert.equal(getTrustedProjectUrl(input), null, String(input));
+  for (const input of invalid) {
+    assert.equal(getTrustedProjectUrl(input), null, String(input));
+  }
 });
 
-test("HTML ships a restrictive CSP without inline script or import maps", async () => {
+test("HTML uses a restrictive CSP without inline scripts, styles or import maps", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /http-equiv="Content-Security-Policy"/);
   assert.match(html, /default-src 'self'/);
   assert.match(html, /object-src 'none'/);
   assert.match(html, /frame-src 'none'/);
+  assert.match(html, /style-src-attr 'none'/);
+  assert.match(html, /cdn\.jsdelivr\.net\/npm\/three@0\.187\.0\/build\/three\.module\.js/);
   assert.doesNotMatch(html, /<script\s+type="importmap"/i);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i);
+  assert.doesNotMatch(html, /\sstyle\s*=/i);
   assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com/i);
 });
 
-test("game source contains no unsafe HTML injection or eval sinks", async () => {
+test("game avoids unsafe HTML, eval, inline styles and unvalidated links", async () => {
   const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
   assert.doesNotMatch(game, /\binnerHTML\b|\bouterHTML\b|insertAdjacentHTML|document\.write\s*\(/);
   assert.doesNotMatch(game, /\beval\s*\(|new\s+Function\s*\(/);
   assert.doesNotMatch(game, /\.style\.[A-Za-z_$][\w$]*\s*=/);
+  assert.match(game, /getTrustedProjectUrl\(project\.url\)/);
+  assert.match(game, /referrerPolicy = "no-referrer"/);
+  assert.match(game, /renderer\.setSize\(innerWidth, innerHeight, false\)/);
 });
 
-test("Three.js and GitHub Actions dependencies use fixed versions and immutable action SHAs", async () => {
+test("Three.js and GitHub Actions dependencies are pinned", async () => {
   const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
   const workflow = await readFile(new URL("../.github/workflows/pages.yml", import.meta.url), "utf8");
   assert.match(game, /three@0\.187\.0\/build\/three\.module\.js/);
   assert.match(workflow, /actions\/checkout@[0-9a-f]{40}/);
   assert.match(workflow, /actions\/setup-node@[0-9a-f]{40}/);
+  assert.match(workflow, /persist-credentials: false/);
+});
+
+test("private project repositories are excluded from the public link allowlist", async () => {
+  const security = await readFile(new URL("../src/security.js", import.meta.url), "utf8");
+  const content = await readFile(new URL("../src/content.js", import.meta.url), "utf8");
+  assert.doesNotMatch(security, /satellite-conjunction-ai-lab/);
+  assert.match(content, /access: "private"/);
 });
