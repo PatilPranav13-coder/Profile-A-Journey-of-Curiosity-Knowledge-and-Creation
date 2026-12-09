@@ -2,7 +2,7 @@ name: Validate The Pranav Experience
 
 on:
   push:
-    branches: [main, 'security/**', 'feature/**']
+    branches: [main, 'security/**', 'feature/**', 'audit/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
