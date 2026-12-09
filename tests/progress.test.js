@@ -42,7 +42,8 @@ test("future stays locked until the archive puzzle is solved", () => {
   assert.equal(canOpenChapter("future", false), false);
   assert.equal(canOpenChapter("beginning", false), true);
   assert.equal(canOpenChapter("not-a-chapter", true), false);
-  assert.equal(canOpenChapter("future", true), true);
+  assert.equal(canOpenChapter("future", true), false);
+  assert.equal(canOpenChapter("future", false, true), true);
 });
 
 test("puzzle unlocks only after four non-final discoveries", () => {
@@ -126,6 +127,7 @@ test("all twenty cleared obstacles unlock My Future Ambitions", () => {
   assert.equal(twenty.clearedObstacles.size, 20);
   assert.equal(twenty.missionComplete, true);
   assert.equal(canOpenChapter("future", false, twenty.missionComplete), true);
+  assert.equal(canOpenChapter("future", true, false), false);
   assert.equal(getJourneyStatus(twenty.discovered, false, twenty.missionComplete).futureUnlocked, true);
 });
 
