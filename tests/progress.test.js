@@ -136,7 +136,9 @@ test("19 obstacles keep My Future Ambitions locked and 20 unlock it", () => {
   assert.equal(twenty.missionComplete, true);
   assert.equal(canOpenChapter("future", true, twenty.missionComplete), true);
   assert.equal(canOpenChapter("future", true, false), false);
+  assert.equal(canOpenChapter("future", false, true), false);
   assert.equal(getJourneyStatus(twenty.discovered, true, twenty.missionComplete).futureUnlocked, true);
+  assert.equal(getJourneyStatus(twenty.discovered, false, true).futureUnlocked, false);
 });
 
 test("mission progress rejects unknown target IDs and malformed values", () => {
@@ -192,4 +194,13 @@ test("cleared obstacle records are ignored until the Archive reflection is solve
   assert.equal(tampered.missionComplete, false);
   assert.equal(canEnterTrainingGround(tampered.puzzleSolved, tampered.missionComplete), false);
   assert.equal(canOpenChapter("future", tampered.puzzleSolved, tampered.missionComplete), false);
+});
+
+
+test("malformed non-object progress has a complete empty state shape", () => {
+  const progress = normaliseProgress(null);
+  assert.deepEqual([...progress.discovered], []);
+  assert.deepEqual([...progress.clearedObstacles], []);
+  assert.equal(progress.puzzleSolved, false);
+  assert.equal(progress.missionComplete, false);
 });
