@@ -11,6 +11,7 @@ import {
 } from "./progress.js";
 import { shouldRunRenderLoop } from "./runtime.js";
 import { getTrustedProjectUrl } from "./security.js";
+import { getNearbyCells, distanceToCellBounds } from "./streaming.js";
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = "pranav-experience-progress-v2";
@@ -27,6 +28,15 @@ let cylinderGeometryCache = new Map();
 let instanceDummy;
 let environmentReady = false;
 let trainingArenaCreated = false;
+let trainingArenaRoot = null;
+const worldChunks = new Map();
+const LANDMARK_CHUNK_SIZE = 24;
+const LANDMARK_LOAD_RADIUS = 36;
+const LANDMARK_UNLOAD_RADIUS = 48;
+const PAVILION_LOAD_RADIUS = 32;
+const PAVILION_UNLOAD_RADIUS = 44;
+const STREAM_UPDATE_DISTANCE = 4;
+let lastStreamPosition = null;
 let startupPromise = null;
 let startupStartedAt = 0;
 let loadingTicker = 0;
@@ -245,8 +255,6 @@ function createEnvironment() {
   }
 
   createArchiveMonument(gold, paleStone, water);
-  chapters.forEach((chapter, index) => createPavilion(chapter, index));
-  createLandmarks(paleStone, darkStone, gold);
   createTrainingGate(gold, paleStone);
   createPlayer();
 
@@ -440,12 +448,12 @@ function createArchiveMonument(gold, stone, water) {
   });
 }
 
-function createPavilion(chapter, index) {
+function createPavilion(chapter, index, parent = scene) {
   const [x, , z] = chapter.position;
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.rotation.y = Math.atan2(-x, -z);
-  scene.add(group);
+  parent.add(group);
 
   const stone = material(index % 2 ? 0xe7e2d5 : 0xded9cb);
   const shadow = material(0x8c9a8c);
@@ -496,9 +504,10 @@ function createPavilion(chapter, index) {
   light.position.set(0, 2, 2.6);
   group.add(light);
 
+  group.updateMatrixWorld(true);
   const interactionPosition = group.localToWorld(new THREE.Vector3(0, 0, 2.65));
-  markerObjects.push({ chapter, group, beacon, portal, light });
-  interactive.push({
+  const marker = { chapter, group, beacon, portal, light };
+  const interaction = {
     type: "chapter",
     id: chapter.id,
     position: new THREE.Vector3(interactionPosition.x, 0, interactionPosition.z),
@@ -506,7 +515,10 @@ function createPavilion(chapter, index) {
     group,
     object: beacon,
     chapter
-  });
+  };
+  markerObjects.push(marker);
+  interactive.push(interaction);
+  return { marker, interaction };
 }
 
 function createLandmarkChunk(chunkX, chunkZ, parent) {
