@@ -946,12 +946,14 @@ function shootAtCrosshair() {
 function completeTrainingMission() {
   if (!started || !trainingMode || clearedObstacles.size !== INNER_OBSTACLES.length) return;
   trainingMode = false;
+  disposeTrainingArena();
   scene.fog.near = 48;
   scene.fog.far = 112;
   player.position.set(0, 0, 12.5);
   player.rotation.y = 0;
   yaw = 0;
   pitch = 0.2;
+  syncWorldChunks(true);
   updateMissionHud();
   saveProgress();
   updateProgress();
