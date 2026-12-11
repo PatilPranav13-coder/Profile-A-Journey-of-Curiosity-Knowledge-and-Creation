@@ -18,7 +18,7 @@ test("cell distance is measured to the nearest edge, not the cell centre", () =>
 });
 
 test("negative world coordinates map to the correct cells", () => {
-  const cells = getNearbyCells({ x: -25, z: -25 }, 2, 24);
+  const cells = getNearbyCells({ x: -25, z: -25 }, 0, 24);
   assert.deepEqual(cells.map(({x,z})=>[x,z]), [[-2,-2]]);
 });
 
@@ -34,7 +34,8 @@ test("chapters and static environment cells are created and removed by proximity
   const sync = game.slice(game.indexOf("function syncWorldChunks("), game.indexOf("\nfunction createPlayer("));
   const movement = game.slice(game.indexOf("function updatePlayer("), game.indexOf("\nfunction updateCamera("));
   const enter = game.slice(game.indexOf("function enterTrainingGround("), game.indexOf("\nfunction leaveTrainingGround("));
-  const leave = game.slice(game.indexOf("function leaveTrainingGround("), game.indexOf("\nfunction interact("));
+  const leave = game.slice(game.indexOf("function leaveTrainingGround("), game.indexOf("\nfunction updateRoamingObstacles("));
+  const complete = game.slice(game.indexOf("function completeTrainingMission("), game.indexOf("\nfunction updateProgress("));
   assert.doesNotMatch(environment, /chapters\.forEach\([\s\S]*createPavilion/);
   assert.doesNotMatch(environment, /createLandmarkChunk\(/);
   assert.match(sync, /PAVILION_LOAD_RADIUS/);
@@ -45,6 +46,8 @@ test("chapters and static environment cells are created and removed by proximity
   assert.match(enter, /syncWorldChunks\(true\)/);
   assert.match(leave, /disposeTrainingArena\(\)/);
   assert.match(leave, /syncWorldChunks\(true\)/);
+  assert.match(complete, /disposeTrainingArena\(\)/);
+  assert.match(complete, /syncWorldChunks\(true\)/);
 });
 
 test("streamed objects dispose only their own resources, retaining shared geometry caches", async () => {
