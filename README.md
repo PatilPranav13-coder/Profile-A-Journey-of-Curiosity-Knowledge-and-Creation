@@ -81,3 +81,13 @@ The Inner Strength gate is locked until the Archive reflection has been solved. 
 - Repeated city buildings, windows, trees and colonnade pieces use `InstancedMesh`; shared box/cylinder geometries reduce geometry allocation.
 - Canvas nameplates are smaller, and renderer pixel ratio/antialiasing adapt to lower-power devices.
 - The game records the measured first interactive startup duration in `window.__PRANAV_STARTUP__` and the browser console. The 10-second value is a target, not a guaranteed SLA; actual performance depends on connection, CDN response, browser and device.
+
+
+### Proximity-based world streaming (v0.6.0)
+- Chapter pavilions are independent chunks: loaded within 32 world units of the player and unloaded after moving beyond 44 units.
+- Background buildings, windows, trees and the perimeter colonnade are partitioned into 24×24 world cells. Cells are loaded when their nearest edge is within 30 units and unloaded beyond 42 units.
+- The different load/unload radii provide hysteresis and prevent constant rebuilds at the boundary.
+- Streaming checks run after the player moves roughly 4 world units, not on every render frame.
+- Unloaded chunk objects are removed from the scene and their owned geometries, materials and canvas textures are disposed. Shared geometry caches are retained.
+- Level 05 is a separate region. Its arena is created on entry; city chunks are removed while the mission is active, then the arena is disposed on exit.
+- Current runtime visibility can be inspected through `window.__PRANAV_STREAMING__`. It reports active chunk counts and the current region.
