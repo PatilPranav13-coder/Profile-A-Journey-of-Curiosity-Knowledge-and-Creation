@@ -71,3 +71,13 @@ The interactive training ground contains 20 roaming, named obstacle figures repr
 
 ### Level 05 progression and runtime
 The Inner Strength gate is locked until the Archive reflection has been solved. Entering the training ground then clears twenty named obstacles; only after all twenty are cleared does Level 05 unlock the My Future Ambitions chapter. The render loop runs only during active gameplay, pauses for story panels and hidden browser tabs, and resumes on return. Training shots are limited to the training arena's raycast distance.
+
+
+### Startup-performance architecture (v0.5.0)
+- The opening page does not import Three.js or create a WebGL context.
+- Three.js 0.187.0 is dynamically imported only after the visitor selects **Enter the experience**.
+- The city is generated on demand after that click; the loading overlay reports real startup stages and elapsed time.
+- Level 05's training arena and twenty obstacle characters are created only when the player enters that mission.
+- Repeated city buildings, windows, trees and colonnade pieces use `InstancedMesh`; shared box/cylinder geometries reduce geometry allocation.
+- Canvas nameplates are smaller, and renderer pixel ratio/antialiasing adapt to lower-power devices.
+- The game records the measured first interactive startup duration in `window.__PRANAV_STARTUP__` and the browser console. The 10-second value is a target, not a guaranteed SLA; actual performance depends on connection, CDN response, browser and device.

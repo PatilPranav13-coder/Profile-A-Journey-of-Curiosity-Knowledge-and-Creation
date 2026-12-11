@@ -1,4 +1,5 @@
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
+let THREE;
+const THREE_MODULE_URL = "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
 import { chapters, projects } from "./content.js";
 import {
   DISCOVERY_GOAL,
@@ -20,6 +21,17 @@ const PLAYER_SPEED = 7;
 const PLAYER_BODY_RADIUS = 0.34;
 
 let scene, camera, renderer, clock, player, playerRig, leftLeg, rightLeg, leftArm, rightArm;
+let shotRaycaster, moveVector, cameraTarget, clockStep;
+let sharedBoxGeometry;
+let cylinderGeometryCache = new Map();
+let instanceDummy;
+let environmentReady = false;
+let trainingArenaCreated = false;
+let startupPromise = null;
+let startupStartedAt = 0;
+let loadingTicker = 0;
+let engineLoadMs = 0;
+let worldBuildMs = 0;
 let markerObjects = [], interactive = [], keys = Object.create(null), discovered = new Set();
 let puzzleSolved = false, activeInteractable = null, yaw = 0, pitch = 0.2;
 let dragging = false, lastPointer = { x: 0, y: 0 }, rafId = 0, toastTimer = 0;
@@ -32,11 +44,16 @@ let trainingCoverBounds = [];
 let shotCooldown = 0;
 let pointerStart = null;
 let pointerDragged = false;
-const shotRaycaster = new THREE.Raycaster();
-
-const moveVector = new THREE.Vector3();
-const cameraTarget = new THREE.Vector3();
-const clockStep = new THREE.Clock();
+function initialiseThreeRuntime(module) {
+  THREE = module;
+  shotRaycaster = new THREE.Raycaster();
+  moveVector = new THREE.Vector3();
+  cameraTarget = new THREE.Vector3();
+  clockStep = new THREE.Clock();
+  sharedBoxGeometry = new THREE.BoxGeometry(1, 1, 1);
+  cylinderGeometryCache = new Map();
+  instanceDummy = new THREE.Object3D();
+}
 
 function readSavedProgress() {
   const empty = { discovered: new Set(), puzzleSolved: false, clearedObstacles: new Set(), missionComplete: false };
@@ -116,27 +133,47 @@ function addMesh(parent, geometry, mat, position, scale = null, rotation = null)
 }
 
 function box(parent, x, y, z, width, height, depth, mat) {
-  return addMesh(parent, new THREE.BoxGeometry(width, height, depth), mat, [x, y, z]);
+  const mesh = addMesh(parent, sharedBoxGeometry, mat, [x, y, z]);
+  mesh.scale.set(width, height, depth);
+  return mesh;
+}
+
+function getCylinderGeometry(topRadius, bottomRadius, height, segments) {
+  const key = [topRadius, bottomRadius, height, segments].join(":");
+  let geometry = cylinderGeometryCache.get(key);
+  if (!geometry) {
+    geometry = new THREE.CylinderGeometry(topRadius, bottomRadius, height, segments);
+    cylinderGeometryCache.set(key, geometry);
+  }
+  return geometry;
 }
 
 function cylinder(parent, x, y, z, topRadius, bottomRadius, height, mat, segments = 24) {
-  return addMesh(parent, new THREE.CylinderGeometry(topRadius, bottomRadius, height, segments), mat, [x, y, z]);
+  return addMesh(parent, getCylinderGeometry(topRadius, bottomRadius, height, segments), mat, [x, y, z]);
+}
+
+function setInstanceTransform(mesh, index, x, y, z, sx, sy, sz, rotationY = 0) {
+  instanceDummy.position.set(x, y, z);
+  instanceDummy.rotation.set(0, rotationY, 0);
+  instanceDummy.scale.set(sx, sy, sz);
+  instanceDummy.updateMatrix();
+  mesh.setMatrixAt(index, instanceDummy.matrix);
 }
 
 function makeLabel(text) {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 128;
+  canvas.width = 384;
+  canvas.height = 96;
   const context = canvas.getContext("2d");
   context.fillStyle = "rgba(22,39,51,.9)";
   context.beginPath();
-  context.roundRect(8, 12, 496, 104, 13);
+  context.roundRect(6, 9, 372, 78, 11);
   context.fill();
   context.fillStyle = "#e8e6dc";
-  context.font = "700 29px sans-serif";
+  context.font = "700 22px sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText(text.toUpperCase(), 256, 64, 460);
+  context.fillText(text.toUpperCase(), 192, 48, 345);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -152,12 +189,14 @@ function createEnvironment() {
   scene.fog = new THREE.Fog(0xd9e0d7, 48, 112);
 
   camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.1, 180);
+  const lowPowerDevice = (navigator.hardwareConcurrency || 4) <= 4 || innerWidth < 700;
   renderer = new THREE.WebGLRenderer({
-    antialias: true,
+    antialias: !lowPowerDevice,
     alpha: false,
-    powerPreference: "high-performance"
+    powerPreference: "high-performance",
+    failIfMajorPerformanceCaveat: false
   });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, innerWidth < 700 ? 1.35 : 1.65));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPowerDevice ? 1 : 1.25));
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -209,7 +248,6 @@ function createEnvironment() {
   chapters.forEach((chapter, index) => createPavilion(chapter, index));
   createLandmarks(paleStone, darkStone, gold);
   createTrainingGate(gold, paleStone);
-  createTrainingArena();
   createPlayer();
 
   camera.position.set(0, 5.5, 8.5);
@@ -254,6 +292,7 @@ function createTrainingGate(gold, stone) {
 }
 
 function createTrainingArena() {
+  if (trainingArenaCreated) return;
   const arenaFloor = material(0x53645f, 0.94);
   addMesh(scene, new THREE.CircleGeometry(26, 96), arenaFloor, [70, -0.12, 0], null, [-Math.PI / 2, 0, 0]);
   addMesh(scene, new THREE.CircleGeometry(21.5, 96), material(0x78877b), [70, -0.07, 0], null, [-Math.PI / 2, 0, 0]);
@@ -296,6 +335,7 @@ function createTrainingArena() {
   sign.scale.set(12, 1.9, 1);
   sign.position.set(70, 7.6, -23);
   scene.add(sign);
+  trainingArenaCreated = true;
 }
 
 function createRoamingObstacle(obstacle, index, start) {
@@ -438,8 +478,7 @@ function createPavilion(chapter, index) {
 
 function createLandmarks(stone, dark, gold) {
   const buildingColors = [0xc0c8bc, 0xb8c1b8, 0xd0c6b2, 0x9eafa6, 0xc4c8bd];
-  const windowMaterial = material(0x839d99, 0.4, 0.15);
-  const roofMaterial = dark;
+  const buildingData = [];
 
   for (let i = 0; i < 24; i += 1) {
     const angle = i / 24 * Math.PI * 2;
@@ -448,41 +487,99 @@ function createLandmarks(stone, dark, gold) {
     const width = 4 + (i % 3) * 0.8;
     const x = Math.sin(angle) * radius;
     const z = Math.cos(angle) * radius;
-    const building = box(scene, x, height / 2 - 0.15, z, width, height, width, material(buildingColors[i % buildingColors.length]));
-    building.rotation.y = angle * 0.4;
-    const roof = box(scene, x, height + 0.02, z, width + 0.12, 0.15, width + 0.12, roofMaterial);
-    roof.rotation.y = angle * 0.4;
-
-    for (let y = 1.4; y < height - 1; y += 1.55) {
-      for (let k = -1; k <= 1; k += 1) {
-        const window = box(scene, x + k * 1.05, y, z + 0.01, 0.32, 0.46, 0.035, windowMaterial);
-        window.rotation.y = angle * 0.4;
-      }
-    }
+    buildingData.push({ x, z, height, width, rotation: angle * 0.4, palette: i % buildingColors.length });
   }
 
-  const trunkMaterial = material(0x8b7863);
-  const foliageA = material(0x819787);
-  const foliageB = material(0x9aaa91);
+  // Group buildings by material. Each palette becomes one GPU instanced draw call.
+  buildingColors.forEach((hex, paletteIndex) => {
+    const items = buildingData.filter(item => item.palette === paletteIndex);
+    const mesh = new THREE.InstancedMesh(sharedBoxGeometry, material(hex), items.length);
+    items.forEach((item, index) => {
+      setInstanceTransform(mesh, index, item.x, item.height / 2 - 0.15, item.z,
+        item.width, item.height, item.width, item.rotation);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    scene.add(mesh);
+  });
+
+  // Roofs share a single mesh and material.
+  const roofMesh = new THREE.InstancedMesh(sharedBoxGeometry, dark, buildingData.length);
+  buildingData.forEach((item, index) => {
+    setInstanceTransform(roofMesh, index, item.x, item.height + 0.02, item.z,
+      item.width + 0.12, 0.15, item.width + 0.12, item.rotation);
+  });
+  roofMesh.instanceMatrix.needsUpdate = true;
+  roofMesh.computeBoundingSphere();
+  scene.add(roofMesh);
+
+  // Window meshes are batched into one instance set instead of hundreds of objects.
+  const windows = [];
+  buildingData.forEach((item) => {
+    for (let y = 1.4; y < item.height - 1; y += 1.55) {
+      for (let k = -1; k <= 1; k += 1) {
+        windows.push({ x: item.x + k * 1.05, y, z: item.z + 0.01, rotation: item.rotation });
+      }
+    }
+  });
+  if (windows.length) {
+    const windowMesh = new THREE.InstancedMesh(sharedBoxGeometry, material(0x839d99, 0.4, 0.15), windows.length);
+    windows.forEach((item, index) => {
+      setInstanceTransform(windowMesh, index, item.x, item.y, item.z, 0.32, 0.46, 0.035, item.rotation);
+    });
+    windowMesh.instanceMatrix.needsUpdate = true;
+    windowMesh.computeBoundingSphere();
+    scene.add(windowMesh);
+  }
+
+  // Trees: shared trunk and foliage geometry; only transforms vary.
+  const treePositions = [];
   for (let i = 0; i < 24; i += 1) {
     const angle = i / 24 * Math.PI * 2;
     const radius = 16 + (i % 2) * 0.8;
-    const x = Math.sin(angle) * radius;
-    const z = Math.cos(angle) * radius;
-    cylinder(scene, x, 0.85, z, 0.16, 0.22, 1.7, trunkMaterial, 8);
-    const crown = addMesh(scene, new THREE.IcosahedronGeometry(1.1, 1), i % 2 ? foliageA : foliageB, [x, 2.2, z]);
-    crown.scale.set(1.05, 1.2, 1);
+    treePositions.push({ x: Math.sin(angle) * radius, z: Math.cos(angle) * radius });
   }
 
+  const trunkMesh = new THREE.InstancedMesh(
+    getCylinderGeometry(0.16, 0.22, 1.7, 8),
+    material(0x8b7863),
+    treePositions.length
+  );
+  const foliageMesh = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1.1, 1),
+    material(0x8b9c8d),
+    treePositions.length
+  );
+  treePositions.forEach((item, index) => {
+    setInstanceTransform(trunkMesh, index, item.x, 0.85, item.z, 1, 1, 1);
+    setInstanceTransform(foliageMesh, index, item.x, 2.2, item.z, 1.05, 1.2, 1);
+  });
+  trunkMesh.instanceMatrix.needsUpdate = true;
+  foliageMesh.instanceMatrix.needsUpdate = true;
+  trunkMesh.computeBoundingSphere();
+  foliageMesh.computeBoundingSphere();
+  scene.add(trunkMesh, foliageMesh);
+
+  // The perimeter colonnade is two instanced draw calls rather than 64 separate meshes.
+  const columnMesh = new THREE.InstancedMesh(
+    getCylinderGeometry(0.22, 0.22, 2, 12), stone, 32
+  );
+  const capMesh = new THREE.InstancedMesh(
+    getCylinderGeometry(0.38, 0.38, 0.14, 12), gold, 32
+  );
   for (let i = 0; i < 32; i += 1) {
     const angle = i / 32 * Math.PI * 2;
     const x = Math.sin(angle) * 36;
     const z = Math.cos(angle) * 36;
-    cylinder(scene, x, 1, z, 0.22, 0.22, 2, stone, 12);
-    cylinder(scene, x, 2.06, z, 0.38, 0.38, 0.14, gold, 12);
+    setInstanceTransform(columnMesh, i, x, 1, z, 1, 1, 1);
+    setInstanceTransform(capMesh, i, x, 2.06, z, 1, 1, 1);
   }
+  columnMesh.instanceMatrix.needsUpdate = true;
+  capMesh.instanceMatrix.needsUpdate = true;
+  columnMesh.computeBoundingSphere();
+  capMesh.computeBoundingSphere();
+  scene.add(columnMesh, capMesh);
 }
-
 function createPlayer() {
   player = new THREE.Group();
   playerRig = new THREE.Group();
@@ -530,7 +627,8 @@ function onResize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight, false);
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, innerWidth < 700 ? 1.35 : 1.65));
+  const lowPowerDevice = (navigator.hardwareConcurrency || 4) <= 4 || innerWidth < 700;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lowPowerDevice ? 1 : 1.25));
 }
 
 function showToast(message) {
@@ -572,6 +670,10 @@ function enterTrainingGround() {
   if (!canEnterTrainingGround(puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length)) {
     showToast("Complete the Archive reflection before entering Level 05.");
     return;
+  }
+  if (!trainingArenaCreated) {
+    showToast("PREPARING LEVEL 05 · BUILDING THE TRAINING GROUND");
+    createTrainingArena();
   }
   trainingMode = true;
   shotCooldown = 0;
@@ -1259,28 +1361,102 @@ function animate(now = 0) {
   renderer.render(scene, camera);
 }
 
-function beginGame() {
-  started = true;
-  $("intro").hidden = true;
-  $("game").hidden = false;
-  clearKeys();
-  player.position.set(0, 0, 12.5);
-  player.rotation.y = 0;
-  yaw = 0;
-  pitch = 0.2;
-  camera.position.set(0, 4, 3);
-  updateProgress();
-  updateMissionHud();
-  startRenderLoop();
-  showToast("WELCOME TO PUNE · YOUR JOURNEY BEGINS");
-  window.setTimeout(() => {
-    if (!started) return;
-    if (clearedObstacles.size === INNER_OBSTACLES.length && !discovered.has("future")) {
-      openChapter("future");
-      return;
+function setStartButtonLabel(label) {
+  const button = $("startButton");
+  const textNode = button.firstChild;
+  if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+    textNode.nodeValue = label + " ";
+  }
+}
+
+async function beginGame() {
+  if (startupPromise) return startupPromise;
+
+  startupPromise = (async () => {
+    const startupAt = performance.now();
+    startupStartedAt = startupAt;
+    $("startButton").disabled = true;
+    setStartButtonLabel("Preparing your world…");
+    $("errorMessage").hidden = true;
+    setLoadingStage("Preparing your world", "Loading the 3D engine only when you enter.", 8);
+    $("loading").hidden = false;
+
+    loadingTicker = window.setInterval(() => {
+      const elapsed = performance.now() - startupStartedAt;
+      $("loadingElapsed").textContent = (elapsed / 1000).toFixed(1) + "s";
+      if (elapsed > 10000) {
+        $("loadingDetail").textContent = "Taking longer than the 10-second target on this device or connection. The world is still loading.";
+      }
+    }, 200);
+
+    try {
+      if (!environmentReady) {
+        setLoadingStage("Loading the 3D engine", "Downloading the graphics engine from the pinned CDN.", 18);
+        const engineStartedAt = performance.now();
+        const threeModule = await import(THREE_MODULE_URL);
+        engineLoadMs = Math.round(performance.now() - engineStartedAt);
+        initialiseThreeRuntime(threeModule);
+        setLoadingStage("Building the city", "Creating the plaza, chapter pavilions and character.", 54);
+
+        // Give the browser a paint opportunity so loading feedback is visible before scene creation.
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const worldBuildStartedAt = performance.now();
+        createEnvironment();
+        worldBuildMs = Math.round(performance.now() - worldBuildStartedAt);
+        environmentReady = true;
+        bindControls();
+        updateProgress();
+        updateMissionHud();
+      }
+
+      setLoadingStage("Almost ready", "Opening your world…", 94);
+      await new Promise(resolve => requestAnimationFrame(resolve));
+
+      player.position.set(0, 0, 12.5);
+      player.rotation.y = 0;
+      yaw = 0;
+      pitch = 0.2;
+      camera.position.set(0, 4, 3);
+      started = true;
+      $("intro").hidden = true;
+      $("game").hidden = false;
+      $("loading").hidden = true;
+      clearKeys();
+      updateProgress();
+      updateMissionHud();
+      startRenderLoop();
+
+      const elapsed = performance.now() - startupAt;
+      window.__PRANAV_STARTUP__ = {
+        elapsedMs: Math.round(elapsed),
+        engineLoadMs,
+        worldBuildMs,
+        targetMs: 10000,
+        metTarget: elapsed <= 10000
+      };
+      console.info("[Pranav Experience] interactive startup:", window.__PRANAV_STARTUP__);
+
+      showToast("WELCOME TO PUNE · YOUR JOURNEY BEGINS");
+      window.setTimeout(() => {
+        if (!started) return;
+        if (clearedObstacles.size === INNER_OBSTACLES.length && !discovered.has("future")) {
+          openChapter("future");
+          return;
+        }
+        showToast("Explore the chapter pavilions. Walk close and press E to discover.");
+      }, 1100);
+    } catch (error) {
+      showBootError(error);
+    } finally {
+      window.clearInterval(loadingTicker);
+      loadingTicker = 0;
+      startupPromise = null;
+      $("startButton").disabled = false;
+      setStartButtonLabel(started ? "Enter the experience" : "Try again");
     }
-    showToast("Explore the chapter pavilions. Walk close and press E to discover.");
-  }, 1100);
+  })();
+
+  return startupPromise;
 }
 
 function returnHome() {
@@ -1370,7 +1546,6 @@ function bindControls() {
   canvas.addEventListener("pointercancel", cancelDrag);
   canvas.addEventListener("lostpointercapture", cancelDrag);
 
-  $("startButton").addEventListener("click", beginGame);
   $("homeButton").addEventListener("click", (event) => {
     event.preventDefault();
     returnHome();
@@ -1406,6 +1581,16 @@ function bindControls() {
   });
 }
 
+
+function setLoadingStage(title, detail, progress) {
+  $("loadingTitle").textContent = title;
+  $("loadingDetail").textContent = detail;
+  const safeProgress = Math.max(0, Math.min(100, Math.round(progress / 5) * 5));
+  $("loadingProgress").setAttribute("data-progress", String(safeProgress));
+  $("loadingMeter").setAttribute("aria-valuenow", String(safeProgress));
+  $("loadingPercent").textContent = safeProgress + "%";
+}
+
 function showBootError(error) {
   stopRenderLoop();
   console.error("The 3D world could not be started:", error);
@@ -1424,16 +1609,10 @@ function boot() {
   clearedObstacles = saved.clearedObstacles || new Set();
   trainingMode = false;
 
-  try {
-    createEnvironment();
-    bindControls();
-    updateProgress();
-
-    $("loading").classList.add("is-fading");
-    window.setTimeout(() => $("loading")?.remove(), 450);
-  } catch (error) {
-    showBootError(error);
-  }
+  // This click handler is the only path that downloads Three.js or creates WebGL.
+  $("startButton").addEventListener("click", beginGame);
+  updateProgress();
+  setLoadingStage("Preparing your world", "The 3D engine will load when you enter.", 0);
 }
 
 boot();
