@@ -35,7 +35,7 @@ test("Level 05 arena and obstacle characters are created only on mission entry",
 
 test("repeated city objects are instanced and use shared geometry", async () => {
   const game = await read("../src/game.js");
-  const landmarks = game.slice(game.indexOf("function createLandmarks("), game.indexOf("\nfunction createPlayer("));
+  const landmarks = game.slice(game.indexOf("function createLandmarkChunk("), game.indexOf("\nfunction unloadWorldChunk("));
   assert.match(landmarks, /new THREE\.InstancedMesh/);
   assert.match(landmarks, /setInstanceTransform/);
   assert.match(game, /sharedBoxGeometry = new THREE\.BoxGeometry\(1, 1, 1\)/);
