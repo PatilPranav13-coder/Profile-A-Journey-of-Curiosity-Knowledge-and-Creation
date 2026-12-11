@@ -122,7 +122,17 @@
       </article>
     </section>
 
-    <div id="loading" class="loading-screen"><div class="loading-mark">P.</div><div class="loading-line"><span></span></div><p>PREPARING YOUR WORLD</p></div>
+    <div id="loading" class="loading-screen" hidden role="status" aria-live="polite">
+      <div class="loading-mark">P.</div>
+      <div class="loading-copy">
+        <div id="loadingTitle" class="loading-title">Preparing your world</div>
+        <p id="loadingDetail">The 3D engine will load when you enter.</p>
+      </div>
+      <div id="loadingMeter" class="loading-meter" role="progressbar" aria-label="Game loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span id="loadingProgress" data-progress="0"></span>
+      </div>
+      <div class="loading-meta"><span id="loadingPercent">0%</span><span id="loadingElapsed">0.0s</span><span>10 SEC TARGET</span></div>
+    </div>
     <div id="errorMessage" class="error-message" hidden> The 3D world could not be loaded. Check your internet connection, confirm WebGL is enabled, and refresh the page.</div>
   </main>
   <script type="module" src="./src/game.js"></script>
