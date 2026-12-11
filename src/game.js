@@ -30,7 +30,8 @@ let trainingArenaCreated = false;
 let startupPromise = null;
 let startupStartedAt = 0;
 let loadingTicker = 0;
-let threeModuleCache = false;
+let engineLoadMs = 0;
+let worldBuildMs = 0;
 let markerObjects = [], interactive = [], keys = Object.create(null), discovered = new Set();
 let puzzleSolved = false, activeInteractable = null, yaw = 0, pitch = 0.2;
 let dragging = false, lastPointer = { x: 0, y: 0 }, rafId = 0, toastTimer = 0;
@@ -1360,6 +1361,14 @@ function animate(now = 0) {
   renderer.render(scene, camera);
 }
 
+function setStartButtonLabel(label) {
+  const button = $("startButton");
+  const textNode = button.firstChild;
+  if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+    textNode.nodeValue = label + " ";
+  }
+}
+
 async function beginGame() {
   if (startupPromise) return startupPromise;
 
@@ -1367,7 +1376,7 @@ async function beginGame() {
     const startupAt = performance.now();
     startupStartedAt = startupAt;
     $("startButton").disabled = true;
-    $("startButton").textContent = "Preparing your world…";
+    setStartButtonLabel("Preparing your world…");
     $("errorMessage").hidden = true;
     setLoadingStage("Preparing your world", "Loading the 3D engine only when you enter.", 8);
     $("loading").hidden = false;
@@ -1383,14 +1392,17 @@ async function beginGame() {
     try {
       if (!environmentReady) {
         setLoadingStage("Loading the 3D engine", "Downloading the graphics engine from the pinned CDN.", 18);
+        const engineStartedAt = performance.now();
         const threeModule = await import(THREE_MODULE_URL);
-        threeModuleCache = true;
+        engineLoadMs = Math.round(performance.now() - engineStartedAt);
         initialiseThreeRuntime(threeModule);
         setLoadingStage("Building the city", "Creating the plaza, chapter pavilions and character.", 54);
 
         // Give the browser a paint opportunity so loading feedback is visible before scene creation.
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const worldBuildStartedAt = performance.now();
         createEnvironment();
+        worldBuildMs = Math.round(performance.now() - worldBuildStartedAt);
         environmentReady = true;
         bindControls();
         updateProgress();
@@ -1417,9 +1429,10 @@ async function beginGame() {
       const elapsed = performance.now() - startupAt;
       window.__PRANAV_STARTUP__ = {
         elapsedMs: Math.round(elapsed),
+        engineLoadMs,
+        worldBuildMs,
         targetMs: 10000,
-        metTarget: elapsed <= 10000,
-        threeModuleLoaded: Boolean(threeModuleCache)
+        metTarget: elapsed <= 10000
       };
       console.info("[Pranav Experience] interactive startup:", window.__PRANAV_STARTUP__);
 
@@ -1439,7 +1452,7 @@ async function beginGame() {
       loadingTicker = 0;
       startupPromise = null;
       $("startButton").disabled = false;
-      if (!started) $("startButton").textContent = "Try again";
+      setStartButtonLabel(started ? "Enter the experience" : "Try again");
     }
   })();
 
