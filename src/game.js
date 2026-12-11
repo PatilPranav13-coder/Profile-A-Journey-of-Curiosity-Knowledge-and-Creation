@@ -1419,7 +1419,7 @@ async function beginGame() {
         elapsedMs: Math.round(elapsed),
         targetMs: 10000,
         metTarget: elapsed <= 10000,
-        engineWasCached: Boolean(threeModuleCache)
+        threeModuleLoaded: Boolean(threeModuleCache)
       };
       console.info("[Pranav Experience] interactive startup:", window.__PRANAV_STARTUP__);
 
@@ -1572,8 +1572,10 @@ function bindControls() {
 function setLoadingStage(title, detail, progress) {
   $("loadingTitle").textContent = title;
   $("loadingDetail").textContent = detail;
-  $("loadingProgress").setAttribute("data-progress", String(Math.max(0, Math.min(100, progress))));
-  $("loadingPercent").textContent = Math.round(progress) + "%";
+  const safeProgress = Math.max(0, Math.min(100, Math.round(progress / 5) * 5));
+  $("loadingProgress").setAttribute("data-progress", String(safeProgress));
+  $("loadingMeter").setAttribute("aria-valuenow", String(safeProgress));
+  $("loadingPercent").textContent = safeProgress + "%";
 }
 
 function showBootError(error) {
