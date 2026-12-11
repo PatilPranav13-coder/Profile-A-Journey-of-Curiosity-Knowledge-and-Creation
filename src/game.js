@@ -293,13 +293,17 @@ function createTrainingGate(gold, stone) {
 
 function createTrainingArena() {
   if (trainingArenaCreated) return;
+  trainingArenaRoot = new THREE.Group();
+  trainingArenaRoot.name = "Level 05 · streamed training arena";
+  scene.add(trainingArenaRoot);
+
   const arenaFloor = material(0x53645f, 0.94);
-  addMesh(scene, new THREE.CircleGeometry(26, 96), arenaFloor, [70, -0.12, 0], null, [-Math.PI / 2, 0, 0]);
-  addMesh(scene, new THREE.CircleGeometry(21.5, 96), material(0x78877b), [70, -0.07, 0], null, [-Math.PI / 2, 0, 0]);
+  addMesh(trainingArenaRoot, new THREE.CircleGeometry(26, 96), arenaFloor, [70, -0.12, 0], null, [-Math.PI / 2, 0, 0]);
+  addMesh(trainingArenaRoot, new THREE.CircleGeometry(21.5, 96), material(0x78877b), [70, -0.07, 0], null, [-Math.PI / 2, 0, 0]);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(25.8, 0.28, 8, 120), material(0xb9a16f, 0.52, 0.24));
   ring.rotation.x = Math.PI / 2;
   ring.position.set(70, 0.06, 0);
-  scene.add(ring);
+  trainingArenaRoot.add(ring);
 
   const concrete = material(0x9aa69d);
   const darkConcrete = material(0x45565a);
@@ -312,15 +316,15 @@ function createTrainingArena() {
     [0, -15, 6.5, 1.5, 1.1]
   ];
   cover.forEach(([x, z, width, height, depth], index) => {
-    trainingCoverMeshes.push(box(scene, 70 + x, height / 2, z, width, height, depth, index % 2 ? darkConcrete : concrete));
-    trainingCoverMeshes.push(box(scene, 70 + x, height + 0.06, z, width + 0.12, 0.12, depth + 0.12, gold));
+    trainingCoverMeshes.push(box(trainingArenaRoot, 70 + x, height / 2, z, width, height, depth, index % 2 ? darkConcrete : concrete));
+    trainingCoverMeshes.push(box(trainingArenaRoot, 70 + x, height + 0.06, z, width + 0.12, 0.12, depth + 0.12, gold));
     trainingCoverBounds.push({ x: 70 + x, z, halfWidth: width / 2 + 0.06, halfDepth: depth / 2 + 0.06 });
   });
 
   const tower = material(0x35484e);
   for (const [x, z] of [[-22, -20], [22, -20], [-22, 20], [22, 20]]) {
-    trainingCoverMeshes.push(box(scene, 70 + x, 2.6, z, 1.6, 5.2, 1.6, tower));
-    trainingCoverMeshes.push(box(scene, 70 + x, 5.35, z, 2.2, 0.2, 2.2, gold));
+    trainingCoverMeshes.push(box(trainingArenaRoot, 70 + x, 2.6, z, 1.6, 5.2, 1.6, tower));
+    trainingCoverMeshes.push(box(trainingArenaRoot, 70 + x, 5.35, z, 2.2, 0.2, 2.2, gold));
     trainingCoverBounds.push({ x: 70 + x, z, halfWidth: 1.1, halfDepth: 1.1 });
   }
 
@@ -329,19 +333,19 @@ function createTrainingArena() {
     const angle = index * 2.399963229728653;
     const radius = 8 + (index % 4) * 3.25;
     const start = new THREE.Vector3(70 + Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
-    roamingObstacles.push(createRoamingObstacle(obstacle, index, start));
+    roamingObstacles.push(createRoamingObstacle(obstacle, index, start, trainingArenaRoot));
   });
   const sign = makeLabel("THE INNER STRENGTH TRAINING GROUND");
   sign.scale.set(12, 1.9, 1);
   sign.position.set(70, 7.6, -23);
-  scene.add(sign);
+  trainingArenaRoot.add(sign);
   trainingArenaCreated = true;
 }
 
-function createRoamingObstacle(obstacle, index, start) {
+function createRoamingObstacle(obstacle, index, start, parent = scene) {
   const group = new THREE.Group();
   group.position.copy(start);
-  scene.add(group);
+  parent.add(group);
   const colors = [0x444b60, 0x555064, 0x465b62, 0x5c554c, 0x4a5354];
   const bodyMaterial = material(colors[index % colors.length], 0.9, 0.02);
   const headMaterial = material(0x283940, 0.95, 0);
@@ -367,6 +371,35 @@ function createRoamingObstacle(obstacle, index, start) {
   };
 }
 
+function disposeObjectTree(root) {
+  if (!root) return;
+  const sharedGeometries = new Set([sharedBoxGeometry, ...cylinderGeometryCache.values()]);
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
+  root.traverse((object) => {
+    if (object.geometry && !sharedGeometries.has(object.geometry)) geometries.add(object.geometry);
+    const list = Array.isArray(object.material) ? object.material : (object.material ? [object.material] : []);
+    list.forEach((entry) => {
+      materials.add(entry);
+      if (entry.map) textures.add(entry.map);
+    });
+  });
+  geometries.forEach((geometry) => geometry.dispose());
+  textures.forEach((texture) => texture.dispose());
+  materials.forEach((entry) => entry.dispose());
+}
+
+function disposeTrainingArena() {
+  if (!trainingArenaRoot) return;
+  scene.remove(trainingArenaRoot);
+  disposeObjectTree(trainingArenaRoot);
+  trainingArenaRoot = null;
+  trainingArenaCreated = false;
+  trainingCoverMeshes = [];
+  trainingCoverBounds = [];
+  roamingObstacles = [];
+}
 function createArchiveMonument(gold, stone, water) {
   const base = material(0x9da99e);
   cylinder(scene, 0, 0.08, 0, 3.35, 3.35, 0.22, base);
@@ -476,10 +509,14 @@ function createPavilion(chapter, index) {
   });
 }
 
-function createLandmarks(stone, dark, gold) {
+function createLandmarkChunk(chunkX, chunkZ, parent) {
+  const inChunk = (x, z) =>
+    Math.floor(x / LANDMARK_CHUNK_SIZE) === chunkX &&
+    Math.floor(z / LANDMARK_CHUNK_SIZE) === chunkZ;
+  let hasContent = false;
+
   const buildingColors = [0xc0c8bc, 0xb8c1b8, 0xd0c6b2, 0x9eafa6, 0xc4c8bd];
   const buildingData = [];
-
   for (let i = 0; i < 24; i += 1) {
     const angle = i / 24 * Math.PI * 2;
     const radius = 43 + (i % 3) * 3;
@@ -487,98 +524,210 @@ function createLandmarks(stone, dark, gold) {
     const width = 4 + (i % 3) * 0.8;
     const x = Math.sin(angle) * radius;
     const z = Math.cos(angle) * radius;
-    buildingData.push({ x, z, height, width, rotation: angle * 0.4, palette: i % buildingColors.length });
-  }
-
-  // Group buildings by material. Each palette becomes one GPU instanced draw call.
-  buildingColors.forEach((hex, paletteIndex) => {
-    const items = buildingData.filter(item => item.palette === paletteIndex);
-    const mesh = new THREE.InstancedMesh(sharedBoxGeometry, material(hex), items.length);
-    items.forEach((item, index) => {
-      setInstanceTransform(mesh, index, item.x, item.height / 2 - 0.15, item.z,
-        item.width, item.height, item.width, item.rotation);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    scene.add(mesh);
-  });
-
-  // Roofs share a single mesh and material.
-  const roofMesh = new THREE.InstancedMesh(sharedBoxGeometry, dark, buildingData.length);
-  buildingData.forEach((item, index) => {
-    setInstanceTransform(roofMesh, index, item.x, item.height + 0.02, item.z,
-      item.width + 0.12, 0.15, item.width + 0.12, item.rotation);
-  });
-  roofMesh.instanceMatrix.needsUpdate = true;
-  roofMesh.computeBoundingSphere();
-  scene.add(roofMesh);
-
-  // Window meshes are batched into one instance set instead of hundreds of objects.
-  const windows = [];
-  buildingData.forEach((item) => {
-    for (let y = 1.4; y < item.height - 1; y += 1.55) {
-      for (let k = -1; k <= 1; k += 1) {
-        windows.push({ x: item.x + k * 1.05, y, z: item.z + 0.01, rotation: item.rotation });
-      }
+    if (inChunk(x, z)) {
+      buildingData.push({ x, z, height, width, rotation: angle * 0.4, palette: i % buildingColors.length });
     }
-  });
-  if (windows.length) {
-    const windowMesh = new THREE.InstancedMesh(sharedBoxGeometry, material(0x839d99, 0.4, 0.15), windows.length);
-    windows.forEach((item, index) => {
-      setInstanceTransform(windowMesh, index, item.x, item.y, item.z, 0.32, 0.46, 0.035, item.rotation);
-    });
-    windowMesh.instanceMatrix.needsUpdate = true;
-    windowMesh.computeBoundingSphere();
-    scene.add(windowMesh);
   }
 
-  // Trees: shared trunk and foliage geometry; only transforms vary.
+  if (buildingData.length) {
+    hasContent = true;
+    buildingColors.forEach((hex, paletteIndex) => {
+      const items = buildingData.filter(item => item.palette === paletteIndex);
+      if (!items.length) return;
+      const mesh = new THREE.InstancedMesh(sharedBoxGeometry, material(hex), items.length);
+      items.forEach((item, index) => {
+        setInstanceTransform(mesh, index, item.x, item.height / 2 - 0.15, item.z,
+          item.width, item.height, item.width, item.rotation);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      parent.add(mesh);
+    });
+
+    const roofMesh = new THREE.InstancedMesh(sharedBoxGeometry, material(0x59665f), buildingData.length);
+    buildingData.forEach((item, index) => {
+      setInstanceTransform(roofMesh, index, item.x, item.height + 0.02, item.z,
+        item.width + 0.12, 0.15, item.width + 0.12, item.rotation);
+    });
+    roofMesh.instanceMatrix.needsUpdate = true;
+    roofMesh.computeBoundingSphere();
+    parent.add(roofMesh);
+
+    const windows = [];
+    buildingData.forEach((item) => {
+      for (let y = 1.4; y < item.height - 1; y += 1.55) {
+        for (let k = -1; k <= 1; k += 1) {
+          windows.push({ x: item.x + k * 1.05, y, z: item.z + 0.01, rotation: item.rotation });
+        }
+      }
+    });
+    if (windows.length) {
+      const windowMesh = new THREE.InstancedMesh(sharedBoxGeometry, material(0x839d99, 0.4, 0.15), windows.length);
+      windows.forEach((item, index) => {
+        setInstanceTransform(windowMesh, index, item.x, item.y, item.z, 0.32, 0.46, 0.035, item.rotation);
+      });
+      windowMesh.instanceMatrix.needsUpdate = true;
+      windowMesh.computeBoundingSphere();
+      parent.add(windowMesh);
+    }
+  }
+
   const treePositions = [];
   for (let i = 0; i < 24; i += 1) {
     const angle = i / 24 * Math.PI * 2;
     const radius = 16 + (i % 2) * 0.8;
-    treePositions.push({ x: Math.sin(angle) * radius, z: Math.cos(angle) * radius });
+    const x = Math.sin(angle) * radius;
+    const z = Math.cos(angle) * radius;
+    if (inChunk(x, z)) treePositions.push({ x, z });
+  }
+  if (treePositions.length) {
+    hasContent = true;
+    const trunkMesh = new THREE.InstancedMesh(
+      getCylinderGeometry(0.16, 0.22, 1.7, 8), material(0x8b7863), treePositions.length
+    );
+    const foliageMesh = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(1.1, 1), material(0x8b9c8d), treePositions.length
+    );
+    treePositions.forEach((item, index) => {
+      setInstanceTransform(trunkMesh, index, item.x, 0.85, item.z, 1, 1, 1);
+      setInstanceTransform(foliageMesh, index, item.x, 2.2, item.z, 1.05, 1.2, 1);
+    });
+    trunkMesh.instanceMatrix.needsUpdate = true;
+    foliageMesh.instanceMatrix.needsUpdate = true;
+    trunkMesh.computeBoundingSphere();
+    foliageMesh.computeBoundingSphere();
+    parent.add(trunkMesh, foliageMesh);
   }
 
-  const trunkMesh = new THREE.InstancedMesh(
-    getCylinderGeometry(0.16, 0.22, 1.7, 8),
-    material(0x8b7863),
-    treePositions.length
-  );
-  const foliageMesh = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(1.1, 1),
-    material(0x8b9c8d),
-    treePositions.length
-  );
-  treePositions.forEach((item, index) => {
-    setInstanceTransform(trunkMesh, index, item.x, 0.85, item.z, 1, 1, 1);
-    setInstanceTransform(foliageMesh, index, item.x, 2.2, item.z, 1.05, 1.2, 1);
-  });
-  trunkMesh.instanceMatrix.needsUpdate = true;
-  foliageMesh.instanceMatrix.needsUpdate = true;
-  trunkMesh.computeBoundingSphere();
-  foliageMesh.computeBoundingSphere();
-  scene.add(trunkMesh, foliageMesh);
-
-  // The perimeter colonnade is two instanced draw calls rather than 64 separate meshes.
-  const columnMesh = new THREE.InstancedMesh(
-    getCylinderGeometry(0.22, 0.22, 2, 12), stone, 32
-  );
-  const capMesh = new THREE.InstancedMesh(
-    getCylinderGeometry(0.38, 0.38, 0.14, 12), gold, 32
-  );
+  const columnPositions = [];
   for (let i = 0; i < 32; i += 1) {
     const angle = i / 32 * Math.PI * 2;
     const x = Math.sin(angle) * 36;
     const z = Math.cos(angle) * 36;
-    setInstanceTransform(columnMesh, i, x, 1, z, 1, 1, 1);
-    setInstanceTransform(capMesh, i, x, 2.06, z, 1, 1, 1);
+    if (inChunk(x, z)) columnPositions.push({ x, z });
   }
-  columnMesh.instanceMatrix.needsUpdate = true;
-  capMesh.instanceMatrix.needsUpdate = true;
-  columnMesh.computeBoundingSphere();
-  capMesh.computeBoundingSphere();
-  scene.add(columnMesh, capMesh);
+  if (columnPositions.length) {
+    hasContent = true;
+    const columnMesh = new THREE.InstancedMesh(
+      getCylinderGeometry(0.22, 0.22, 2, 12), material(0xaab4a7), columnPositions.length
+    );
+    const capMesh = new THREE.InstancedMesh(
+      getCylinderGeometry(0.38, 0.38, 0.14, 12), material(0xb79b6b, 0.48, 0.25), columnPositions.length
+    );
+    columnPositions.forEach((item, index) => {
+      setInstanceTransform(columnMesh, index, item.x, 1, item.z, 1, 1, 1);
+      setInstanceTransform(capMesh, index, item.x, 2.06, item.z, 1, 1, 1);
+    });
+    columnMesh.instanceMatrix.needsUpdate = true;
+    capMesh.instanceMatrix.needsUpdate = true;
+    columnMesh.computeBoundingSphere();
+    capMesh.computeBoundingSphere();
+    parent.add(columnMesh, capMesh);
+  }
+
+  return hasContent;
+}
+
+function unloadWorldChunk(id) {
+  const chunk = worldChunks.get(id);
+  if (!chunk) return;
+  scene.remove(chunk.root);
+  if (chunk.marker) {
+    const markerIndex = markerObjects.indexOf(chunk.marker);
+    if (markerIndex >= 0) markerObjects.splice(markerIndex, 1);
+  }
+  if (chunk.interaction) {
+    const interactionIndex = interactive.indexOf(chunk.interaction);
+    if (interactionIndex >= 0) interactive.splice(interactionIndex, 1);
+  }
+  disposeObjectTree(chunk.root);
+  worldChunks.delete(id);
+}
+
+function loadPavilionChunk(chapter, index) {
+  const id = "chapter:" + chapter.id;
+  if (worldChunks.has(id)) return;
+  const root = new THREE.Group();
+  root.name = "Streamed chapter: " + chapter.name;
+  scene.add(root);
+  try {
+    const refs = createPavilion(chapter, index, root);
+    worldChunks.set(id, { root, ...refs });
+  } catch (error) {
+    scene.remove(root);
+    disposeObjectTree(root);
+    throw error;
+  }
+}
+
+function loadLandmarkChunk(chunkX, chunkZ) {
+  const id = "landmark:" + chunkX + ":" + chunkZ;
+  if (worldChunks.has(id)) return;
+  const root = new THREE.Group();
+  root.name = "Streamed environment cell " + chunkX + "," + chunkZ;
+  try {
+    if (!createLandmarkChunk(chunkX, chunkZ, root)) return;
+    scene.add(root);
+    worldChunks.set(id, { root, chunkX, chunkZ });
+  } catch (error) {
+    disposeObjectTree(root);
+    throw error;
+  }
+}
+
+function syncWorldChunks(force = false) {
+  if (!environmentReady || !player) return;
+  if (!force && lastStreamPosition &&
+      player.position.distanceToSquared(lastStreamPosition) < STREAM_UPDATE_DISTANCE * STREAM_UPDATE_DISTANCE) return;
+  if (!lastStreamPosition) lastStreamPosition = new THREE.Vector3();
+  lastStreamPosition.copy(player.position);
+
+  // The Level 05 arena is a separate streamed region; clear city-only chunks when entering it.
+  if (trainingMode) {
+    for (const id of worldChunks.keys()) unloadWorldChunk(id);
+    window.__PRANAV_STREAMING__ = { activeChunks: 0, loadedPavilions: 0, loadedLandmarkCells: 0, region: "level-05" };
+    return;
+  }
+
+  for (const [id, chunk] of [...worldChunks.entries()]) {
+    if (id.startsWith("chapter:")) {
+      const chapterId = id.slice("chapter:".length);
+      const chapter = chapters.find(item => item.id === chapterId);
+      if (!chapter) {
+        unloadWorldChunk(id);
+        continue;
+      }
+      const distance = Math.hypot(chapter.position[0] - player.position.x, chapter.position[2] - player.position.z);
+      if (distance > PAVILION_UNLOAD_RADIUS) unloadWorldChunk(id);
+    } else if (id.startsWith("landmark:")) {
+      if (distanceToCellBounds(player.position, chunk.chunkX, chunk.chunkZ, LANDMARK_CHUNK_SIZE) > LANDMARK_UNLOAD_RADIUS) {
+        unloadWorldChunk(id);
+      }
+    }
+  }
+
+  chapters.forEach((chapter, index) => {
+    const distance = Math.hypot(chapter.position[0] - player.position.x, chapter.position[2] - player.position.z);
+    if (distance <= PAVILION_LOAD_RADIUS) loadPavilionChunk(chapter, index);
+  });
+
+  getNearbyCells(player.position, LANDMARK_LOAD_RADIUS, LANDMARK_CHUNK_SIZE)
+    .forEach(({ x, z }) => loadLandmarkChunk(x, z));
+
+  let loadedPavilions = 0;
+  let loadedLandmarkCells = 0;
+  for (const id of worldChunks.keys()) {
+    if (id.startsWith("chapter:")) loadedPavilions += 1;
+    else if (id.startsWith("landmark:")) loadedLandmarkCells += 1;
+  }
+  window.__PRANAV_STREAMING__ = {
+    activeChunks: worldChunks.size,
+    loadedPavilions,
+    loadedLandmarkCells,
+    loadRadius: PAVILION_LOAD_RADIUS,
+    unloadRadius: PAVILION_UNLOAD_RADIUS,
+    region: "city"
+  };
 }
 function createPlayer() {
   player = new THREE.Group();
@@ -676,6 +825,7 @@ function enterTrainingGround() {
     createTrainingArena();
   }
   trainingMode = true;
+  syncWorldChunks(true);
   shotCooldown = 0;
   pointerStart = null;
   pointerDragged = false;
@@ -697,6 +847,7 @@ function enterTrainingGround() {
 function leaveTrainingGround() {
   if (!trainingMode) return;
   trainingMode = false;
+  disposeTrainingArena();
   shotCooldown = 0;
   pointerStart = null;
   pointerDragged = false;
@@ -706,6 +857,7 @@ function leaveTrainingGround() {
   player.rotation.y = 0;
   yaw = 0;
   pitch = 0.2;
+  syncWorldChunks(true);
   scene.fog.near = 48;
   scene.fog.far = 112;
   $("locationName").textContent = "THE CITY OF CURIOSITY";
@@ -1237,6 +1389,7 @@ function updatePlayer(delta) {
     const moved = candidate.distanceToSquared(player.position) > 0.000001;
     player.position.copy(candidate);
     if (moved) {
+      if (!trainingMode) syncWorldChunks();
       player.rotation.y = Math.atan2(dx, dz);
       const walkPhase = performance.now() * 0.009;
       leftLeg.rotation.x = Math.sin(walkPhase) * 0.48;
@@ -1414,6 +1567,7 @@ async function beginGame() {
 
       player.position.set(0, 0, 12.5);
       player.rotation.y = 0;
+      syncWorldChunks(true);
       yaw = 0;
       pitch = 0.2;
       camera.position.set(0, 4, 3);
