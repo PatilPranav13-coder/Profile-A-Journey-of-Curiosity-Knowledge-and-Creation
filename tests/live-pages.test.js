@@ -70,7 +70,7 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
     const response = await page.goto(site);
     assert.equal(response.status(), 200);
     assert.equal(page.url(), site);
-    assert.equal(await page.locator('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=2");
+    assert.equal(await page.locator('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=4");
     assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content"), /three\.core\.js/);
     for (const [width, height] of [[1918,828], [1366,640], [844,390], [320,568], [1279,552]]) {
       await page.setViewportSize({ width, height });
@@ -78,63 +78,40 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
       console.log("Start button visible and clickable", width, height, bottom);
     }
     await enter();
-    await page.keyboard.down("w");
-    try {
-      await page.locator("#nearbyText").filter({ hasText: "The Beginning" }).waitFor({ timeout: 50000 });
-    } finally {
-      await page.keyboard.up("w");
-    }
-    console.log("W reached", await page.locator("#nearbyText").innerText());
-    await page.keyboard.press("e");
-    await page.locator("#storyPanel").waitFor();
+    const walk = async selector => {
+      await page.keyboard.down("w");
+      try { await page.locator(selector).waitFor({timeout: 48000}); }
+      finally { await page.keyboard.up("w"); }
+    };
+    await walk("#storyPanel");
     const title = await page.locator("#panelTitle").innerText();
-    assert.match(title, /Every journey begins somewhere/i);
-    console.log("E opened", title);
+    assert.match(title,/Every journey begins somewhere/i);
+    console.log("Level one cleared",title);
+    await page.locator("#continueButton").click();
+    await walk("#interactButton");
+    await page.keyboard.press("e");
+    await page.locator(".memory-grid").waitFor();
+    assert.equal(await page.locator(".memory-grid button").count(),6);
     await page.keyboard.press("Escape");
-    await page.locator("#storyPanel").waitFor({state: "hidden"});
-    await page.keyboard.press("j");
-    const journal = page.locator("#journalPanel");
-    await journal.waitFor();
-    const first = journal.locator(".journal-row").first();
-    assert.equal(await first.locator("strong").innerText(), "DISCOVERED");
-    console.log("J opened journal", await first.innerText());
-    await page.keyboard.press("j");
-    await journal.waitFor({state: "hidden"});
     await page.reload();
     await enter();
-    await page.locator("#journalButton").click();
-    await journal.waitFor();
-    assert.equal(await first.locator("strong").innerText(), "DISCOVERED");
-    console.log("Restored after reload", await first.innerText());
+    await page.keyboard.press("j");
+    assert.equal(await page.locator(".journal-story").count(),1);
+    assert.equal(await page.locator(".journal-row").filter({hasText:"LOCKED"}).count(),3);
+    console.log("Level two active after reload with three locked levels");
     const icon = new URL("favicon.svg", site).href;
     assert.equal(await page.locator('link[rel="icon"]').evaluate(el => el.href), icon);
     assert.ok(icons.some(r => r.url === icon && r.status === 200 && r.mimeType === "image/svg+xml"));
     assert.ok(!icons.some(r => r.url.endsWith("/favicon.ico")));
     assert.deepEqual(missing, []);
     console.log("Live favicon passed with no missing resources");
-    // Load a fresh test save at the Archive checkpoint.
-    await page.evaluate(() => localStorage.setItem("pranav-experience-progress-v2",
-      JSON.stringify({ discovered: ["beginning","academy","curiosity","research"] })));
-    await page.reload();
-    await enter();
-    await page.keyboard.down("s");
-    try {
-      await page.locator("#puzzleButton").waitFor();
-    } finally {
-      await page.keyboard.up("s");
-    }
-    await page.locator("#puzzleButton").click();
-    await page.locator('[data-answer="integrity"]').click();
-    await page.locator("#puzzlePanel").waitFor({state:"hidden"});
-    await page.locator("#interactLabel").filter({hasText:"ENTER TRAINING GROUND"}).waitFor();
-    console.log("Archive solved and world resumed");
     await page.close();
 
     const phone = await browser.newPage({
       viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
     });
     phone.on("pageerror", e => errors.push(e.message));
-    await phone.goto(site + "?v=2");
+    await phone.goto(site + "?v=4");
     const tap = await startPoint(phone);
     await phone.touchscreen.tap(tap.x, tap.y);
     await phone.locator("#scene canvas").waitFor();
@@ -147,14 +124,14 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
       touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]
     });
     try {
-      await phone.locator("#nearbyText").filter({ hasText: "The Beginning" }).waitFor({ timeout: 40000 });
+      await phone.locator("#storyPanel").waitFor({ timeout: 40000 });
     } finally {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     }
-    await phone.locator("#interactButton").tap();
+
     await phone.locator("#storyPanel").waitFor();
     assert.equal(await phone.locator("#panelTitle").innerText(), title);
-    console.log("Touch movement and chapter tap passed at 390x844", title);
+    console.log("Level one touch controls passed at 390x844", title);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
