@@ -1,3 +1,6 @@
+import { bevel, finish, halo } from "./surfaces.js?v=7";
+import { buildDrone, arenaDetail } from "./drones.js?v=7";
+import { ROLES, makePilot, evade, moveBot, beginCharge, finishCharge, blocked, beat, roleFor } from "./brains.js?v=7";
 import { chime } from "./challenges.js?v=6";
 
 // The practice mode keeps its own progress. A replay never changes the saved run.
@@ -7,9 +10,12 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
   const glow=color=>new THREE.MeshBasicMaterial({color});
   const neon=glow(0x6bfff1), gold=glow(0xffbf54), rose=glow(0xff477a);
   const navy=material(0x18203f,.51,.35), panel=material(0x384572,.37,.41);
-  const white=material(0xe6ebff,.44,.18);
+  finish(THREE,panel,"metal",1,1,.008);
+  finish(THREE,navy,"metal",1,1,.008);
+  const white=finish(THREE,material(0xe6ebff,.35,.27),"metal");
   const visuals=new THREE.Group();
   root.add(visuals);
+  arenaDetail(THREE,visuals,box,cover);
   const stageLight=new THREE.HemisphereLight(0xd8efff,0x948bff,1.7);
   const rimLight=new THREE.DirectionalLight(0xffdbed,1.2);
   rimLight.position.set(70,11,12);
@@ -41,7 +47,7 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
   // A floating arcade blaster with a glowing power cell in camera space.
   const blaster=new THREE.Group();
   root.add(blaster);
-  const slab=(x,y,z,w,h,d,m)=>box(blaster,x,y,z,w,h,d,m);
+  const slab=(x,y,z,w,h,d,m)=>addMesh(blaster,bevel(THREE,w,h,d,.032),m,[x,y,z]);
   slab(0,-.11,.045,.107,.245,.118,navy);
   slab(0,0,-.092,.186,.169,.48,navy);
   slab(0,.071,-.117,.208,.06,.35,white);
@@ -62,7 +68,8 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
   const sparkGeo=new THREE.OctahedronGeometry(1);
   const beamGeo=new THREE.CylinderGeometry(1,1,1,7);
   const axis=new THREE.Vector3(0,1,0), aim=new THREE.Vector3(), muzzle=new THREE.Vector3();
-  const tint=new THREE.Vector3(), forward=new THREE.Vector3();
+  const tint=new THREE.Vector3(), origin=new THREE.Vector3();
+  const previous=player.position.clone(), motion={x:0,z:0};
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   let time=0,delay=0,shield=5,score=0,chain=0,last=-10,invincible=0,recoil=0,wave=0,cooldown=0;
   let best=0;
@@ -71,47 +78,48 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
     const lines=["♥".repeat(shield)+"♡".repeat(5-shield),"WAVE "+wave+" / 4",score+" PTS",chain>1?"×"+chain+" STREAK":"BEST "+best];
     for(const [i,id] of ["shield","wave","score","combo"].entries())$(id).textContent=lines[i];
   }
-  function bot(info,slot,total) {
-    const rig=new THREE.Group();
-    rig.name=info.name;
-    root.add(rig);
-    const shell=material([0x6355cb,0xc74756,0x714590,0xbc4069][wave-1],.4,.46);
-    const dark=material(0x11172c,.48,.32);
-    const eyes=glow(wave>2?0xffdb56:0xff587e);
-    const armor=material(0xb8c8ff,.4,.36);
-    const part=(x,y,z,w,h,d,m)=>box(rig,x,y,z,w,h,d,m);
-    addMesh(rig,new THREE.CapsuleGeometry(.42,.62,4,8),shell,[0,1.20,0],[1.55,1.10,1.1]);
-    part(0,1.28,.37,.84,.49,.21,dark);
-    part(0,1.3,.49,.5,.18,.05,eyes);
-    part(0,1.98,0,1.17,.77,.97,armor);
-    part(0,2.01,.45,1.14,.44,.17,dark);
-    part(0,2.02,.56,.85,.129,.06,eyes);
-    part(0,2.43,0,.56,.16,.58,shell);
-    for(const sign of [-1,1]){
-      part(sign*.699,1.32,0,.35,.72,.54,shell);
-      part(sign*.701,1.05,.12,.37,.19,.49,armor);
-      part(sign*.4,.5,0,.29,.44,.4,dark);
-      part(sign*.4,.32,0,.31,.09,.42,eyes);
-      part(sign*.6,2.03,0,.115,.32,.48,shell);
-    }
-    // The hit volume moves with the robot. The name only appears in the HUD on a hit.
-    const hit=part(0,1.34,0,innerWidth<650?2.15:1.85,2.48,1.21,new THREE.MeshBasicMaterial({visible:false}));
-    const hp=wave>2?2:1;
-    if(hp===2)part(0,2.74,0,1.03,.085,.11,eyes).name="charge";
-    const pos=(slot-(total-1)/2);
-    const spacing=Math.min(5,Math.max(2.45,camera.aspect*5.85));
-    const x=70+pos*spacing, z=7-(slot%2)*6-wave*.7;
-    rig.position.set(x,0,z);
-    bots.push({rig,hit,info,x,z,hp,phase:slot*1.4,eyes});
+  function bot(info,slot) {
+    const role=roleFor(wave,slot),pilot=makePilot(role,slot);
+    const model=buildDrone(THREE,root,role,innerWidth<650);
+    model.rig.name=info.name;
+    const pos=model.rig.position;
+    const spacing=Math.min(4.4,Math.max(2.35,camera.aspect*5.5));
+    pos.set(70+(slot-2)*spacing,0,5-(slot%2)*5-wave*.58);
+    model.rig.rotation.y=Math.atan2(player.position.x-pos.x,player.position.z-pos.z);
+    bots.push({...model,pos,info,pilot,hp:ROLES[role].hp});
+  }
+
+  function releaseBolt(b) {
+    b.mesh.removeFromParent();
+    b.glow.material.dispose();
+  }
+  function clearAttacks(){
+    bolts.forEach(releaseBolt);
+    bolts.length=0;
+    for(const b of bots)finishCharge(b.pilot,bots.length,wave);
+    previous.copy(player.position);motion.x=motion.z=0;
+    $("game").classList.remove("charging");
+    $("pulseWarning").hidden=true;
   }
   function nextWave(){
-    const remaining=obstacles.filter(item=>!cleared.has(item.id));
+    clearAttacks();
     wave=Math.floor(cleared.size/5)+1;
-    const batch=remaining.slice(0,5-cleared.size%5);
-    batch.forEach((info,i)=>bot(info,i,batch.length));
-    delay=2.3;
+    const start=(wave-1)*5;
+    // Keep the same roles when reloading a partially cleared wave.
+    obstacles.slice(start,start+5).forEach((info,i)=>{
+      if(!cleared.has(info.id))bot(info,i);
+    });
+    // Older saves could contain clears in arbitrary order.
+    const remaining=obstacles.filter(o=>!cleared.has(o.id));
+    const count=5-cleared.size%5;
+    if(bots.length!==count){
+      for(const b of bots){b.rig.removeFromParent();dispose(b.rig);}
+      bots.length=0;
+      remaining.slice(0,count).forEach(bot);
+    }
+    delay=wave===1?1.26:.86;
     stats();
-    report("WAVE "+wave+"  ·  "+(wave>2?"ARMOURED BOTS  ·  TWO HITS":"PULSE BOTS"));
+    report(["","SCOUTS  ·  DODGE ON GOLD","SKATERS  ·  WATCH THE DASH","GUARDS  ·  BREAK THE RINGS","WARDEN  ·  TRIPLE PULSE"][wave]);
   }
   function burst(p,mat,count){
     for(let i=0;i<(reduced?2:count);i++){
@@ -141,17 +149,22 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
     flash.getWorldPosition(muzzle);
     beam(muzzle,end);
     flash.visible=true;
-    if(!impact)return;
+    if(!impact){
+      for(const b of bots) {
+        if(ray.ray.distanceSqToPoint(tint.copy(b.pos).setY(1.42))<5)evade(b,b.pos.x);
+      }
+      return;
+    }
     const target=bots.find(bot=>bot.hit===impact.object);
     burst(end,target?gold:neon,target?14:5);
     if(!target)return;
     const marker=$("hitMarker");
     marker.hidden=false;
-    marker.textContent=target.info.name+"  ·  "+(target.hp===2?"SHIELD DOWN":"+"+100*(time-last<3?Math.min(chain+1,8):1));
+    marker.textContent=target.info.name+"  ·  "+(target.hp>1?"ARMOR −1":"+"+100*(time-last<3?Math.min(chain+1,8):1));
     marker.dataset.until=String(time+.72);
     if(--target.hp>0) {
-      target.eyes.color.setHex(0x65fffa);
-      target.rig.getObjectByName("charge").visible=false;
+      target.hitFlash();
+      evade(target,end.x);
       chime(480,940);
       return;
     }
@@ -163,6 +176,7 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
     }
     stats();
     chime(430,1090,.25);
+    for(const b of bots)if(b!==target && b.pos.distanceTo(target.pos)<5)evade(b,target.pos.x);
     target.rig.removeFromParent();dispose(target.rig);
     bots.splice(bots.indexOf(target),1);
     remove(target.info.id);
@@ -170,8 +184,7 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
   }
   function reset(){
     resetPosition();
-    for(const b of bolts)b.mesh.removeFromParent();
-    bolts.length=0;
+    clearAttacks();
     invincible=2.5;
     delay=2;
   }
@@ -191,33 +204,63 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
     blaster.rotateY(.18*ratio);
     blaster.rotateX(.066+recoil*(reduced?0:.08));
     blaster.updateMatrixWorld();
-    for(const bot of bots){
-      const pos=bot.rig.position;
-      pos.x=bot.x+Math.sin(time*(.8+wave*.18)+bot.phase)*1.22;
-      pos.z=bot.z+Math.cos(time*.84+bot.phase)*1.5;
-      pos.y=Math.sin(time*3+bot.phase)*.13+.12;
-      bot.rig.rotation.y=Math.atan2(player.position.x-pos.x,player.position.z-pos.z);
+    // Speed is sampled in simulation time. Resetting or teleporting cannot
+    // produce an extreme prediction when the arena is resumed.
+    if(dt>0){
+      const blend=1-Math.exp(-dt*7);
+      motion.x+=(Math.max(-7,Math.min(7,(player.position.x-previous.x)/dt))-motion.x)*blend;
+      motion.z+=(Math.max(-7,Math.min(7,(player.position.z-previous.z)/dt))-motion.z)*blend;
     }
-    if(delay<=0 && bots.length){
-      const source=bots[Math.floor(Math.random()*bots.length)].rig;
-      const mesh=new THREE.Mesh(sparkGeo,rose);
-      mesh.scale.setScalar(.28);
-      mesh.position.copy(source.position);mesh.position.y+=1.33;
-      const v=forward.copy(player.position);v.y=1.15;
-      const velocity=v.sub(mesh.position).normalize().multiplyScalar(5+wave*1.1);
-      visuals.add(mesh);bolts.push({mesh,velocity,life:6});
-      delay=2.2-wave*.28;
+    previous.copy(player.position);
+    let signals=0;
+    for(const bot of bots) {
+      const {pilot,pos,rig}=bot;
+      moveBot(bot,bots,player.position,cover,wave,camera.aspect,dt);
+      rig.rotation.y=Math.atan2(player.position.x-pos.x,player.position.z-pos.z);
+      if(pilot.charge>0) {
+        pilot.charge-=dt;
+        if(pilot.charge<=0) {
+          const start=origin.set(pos.x,1.37,pos.z);
+          if(!blocked(start,pilot.target,cover,.09)) {
+            const count=ROLES[pilot.role].pulses;
+            for(let i=0;i<count;i++){
+              const mesh=new THREE.Mesh(sparkGeo,rose);
+              mesh.scale.setScalar(.31);
+              mesh.position.copy(start);
+              const glow=halo(THREE,mesh,0,0,0,0xff477a,5.4,.85);
+              glow.renderOrder=2;
+              const velocity=new THREE.Vector3().copy(pilot.target).sub(start).normalize();
+              velocity.applyAxisAngle(axis,(i-(count-1)*.5)*.195).multiplyScalar(7.3+wave*1.37);
+              visuals.add(mesh);
+              bolts.push({mesh,velocity,life:5,glow});
+            }
+            chime(330,96,.18,"triangle");
+          }
+          finishCharge(pilot,bots.length,wave);
+        } else signals++;
+      }
+      bot.update(time,dt,pilot,bot.hp);
     }
+    if(delay<=0 && bots.length && signals<(wave===4?2:1)) {
+      const active=beginCharge(bots,player.position,motion,cover,wave);
+      if(active) {
+        chime(535,765,.19);
+        signals++;
+        delay=beat(wave);
+      } else delay=.14;
+    }
+    $("game").classList.toggle("charging",signals>0);
+    $("pulseWarning").hidden=signals===0;
     for(let i=bolts.length-1;i>=0;i--){
       const b=bolts[i],p=b.mesh.position;
       b.mesh.rotation.y+=dt*6;
+      const before=origin.copy(p);
       p.addScaledVector(b.velocity,dt);
-      const blocked=cover.some(m=>Math.abs(p.x-m.position.x)<m.scale.x/2+.12 &&
-        Math.abs(p.z-m.position.z)<m.scale.z/2+.12 && Math.abs(p.y-m.position.y)<m.scale.y/2+.12);
+      const stopped=blocked(before,p,cover,.11);
       const collision=Math.hypot(p.x-player.position.x,p.z-player.position.z)<.88;
-      if(!blocked&&!collision&&(b.life-=dt)>0)continue;
-      b.mesh.removeFromParent();bolts.splice(i,1);burst(p,rose,4);
-      if(blocked || !collision || invincible>0)continue;
+      if(!stopped&&!collision&&(b.life-=dt)>0)continue;
+      releaseBolt(b);bolts.splice(i,1);burst(p,rose,4);
+      if(stopped || !collision || invincible>0)continue;
       shield--;chain=0;invincible=.8;
       chime(175,54,.26,"triangle");
       $("game").classList.add("bumped");
@@ -243,6 +286,7 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
   }
   nextWave();
   return {tick,fire,reset,dispose(){
+    clearAttacks();
     $("game").classList.remove("bumped");
     $("hitMarker").hidden=true;
     sparkGeo.dispose();beamGeo.dispose();

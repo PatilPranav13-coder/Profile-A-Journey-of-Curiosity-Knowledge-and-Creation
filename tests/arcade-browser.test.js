@@ -82,7 +82,7 @@ test("Play through every level on the release candidate and verify all story gat
     assert.equal(response.status(),200);
     assert.equal(page.url(),site);
     console.log("Live URL",page.url());
-    assert.equal(await $('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=6");
+    assert.equal(await $('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=7");
     await $("#intro .theme-toggle").tap();
     assert.equal(await $("html").getAttribute("data-theme"),"dark");
     await page.reload();
@@ -139,7 +139,7 @@ test("Play through every level on the release candidate and verify all story gat
     await walk("#interactButton");
     await $("#interactButton").tap();
     await page.waitForTimeout(480);
-    await snap("circuit");
+
     const edges=["east west","east west","south west","east south","east west","north west","north east","east west","east west"];
     await $(".circuit-grid").waitFor();
     for(const i of [1,2,3,4,5,6,7,8,0]){
@@ -171,8 +171,17 @@ test("Play through every level on the release candidate and verify all story gat
     await next();
     await $("#missionHud").waitFor({timeout:6000});
     await page.waitForTimeout(1000);
+    await $("#pulseWarning").waitFor({timeout:11000});
     await snap("arena");
+    await page.waitForFunction(()=>document.querySelector("#shield").textContent.includes("♡"),null,{timeout:14000});
+    console.log("Arena lost a shield after a visible warning");
+    let captured=false;
     for (let i=0;i<130 && await $("#missionHud").isVisible();i++) {
+      if(!captured && (await $("#wave").innerText()).includes("4 / 4")){
+        captured=true;
+        await page.waitForTimeout(480);
+        await snap("warden");
+      }
       const points = await page.evaluate(()=>window.projectObstacles());
       const visible = points.filter(([x,y,z])=> x>10 && x<380 && y>225 && y<640 && z<1 && z>0);
       if (visible.length) {

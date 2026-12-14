@@ -1,15 +1,17 @@
+import { configureSurfaces, finish, bevel } from "./surfaces.js?v=7";
+import { promenade, nightGlow, poolDetails } from "./town.js?v=7";
 import { showPages, postcard } from "./album.js?v=6";
 import { mountTask, chime } from "./challenges.js?v=6";
-import { createArcade } from "./arcade.js?v=6";
+import { createArcade } from "./arcade.js?v=7";
 
-let THREE;
+let THREE,animatePool;
 const THREE_MODULE_URL = "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
 import { chapters, projects } from "./content.js";
 import {
   LEVELS, STAR_COUNT, INNER_OBSTACLES, advance,
   parseProgressPayload, normaliseProgress, canOpenChapter, canEnterTrainingGround
 } from "./progress.js?v=6";
-import { createSky, createStars, detailPavilion, dressExplorer } from "./scenery.js?v=6";
+import { createSky, createStars, detailPavilion, dressExplorer } from "./scenery.js?v=7";
 import { shouldRunRenderLoop } from "./runtime.js";
 import { getTrustedProjectUrl } from "./security.js";
 import { getNearbyCells, distanceToCellBounds } from "./streaming.js";
@@ -193,13 +195,14 @@ function paintTheme(){
   });
   if(!sky)return;
   sky.material.uniforms.night.value=dark?1:0;
-  scene.fog.color.setHex(dark?0x22304b:0xf7e6ca);
+  scene.fog.color.setHex(trainingMode?(dark?0x553878:0x6888b2):(dark?0x25344e:0xffebd4));
   scene.getObjectByName("daylight").intensity=dark?.6:1.85;
   const sun=scene.getObjectByName("sun");
   sun.color.setHex(dark?0x88bcff:0xffe7c4);
   sun.intensity=dark?.82:2.1;
   scene.getObjectByName("fill").intensity=dark?.45:.72;
   scene.traverse(o=>{
+    if(o.material?.userData.nightLight) o.material.emissiveIntensity=dark?o.material.userData.nightLight:.045;
     if(o.name==="ridge")o.material.color.setHex(dark?0x1a304b:o.userData.day);
   });
 }
@@ -246,6 +249,7 @@ function createEnvironment() {
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = !lowPowerDevice;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  configureSurfaces(renderer,lowPowerDevice);
   sky = createSky(THREE, scene);
   starObjects = createStars(THREE, scene, STAR_COUNT);
   $("scene").appendChild(renderer.domElement);
@@ -276,16 +280,18 @@ function createEnvironment() {
   const ground = material(0x9bb385);
   addMesh(scene, new THREE.PlaneGeometry(220, 220), ground, [0, -0.18, 0], null, [-Math.PI / 2, 0, 0]);
 
-  const floor = material(0x8eaf83);
+  const floor = finish(THREE,material(0x94c584),"meadow",26,26,.018);
   addMesh(scene, new THREE.CircleGeometry(59, 96), floor, [0, -0.08, 0], null, [-Math.PI / 2, 0, 0]);
-  const plaza = material(0xe2dfd1);
+  const plaza = finish(THREE,material(0xe5d8bd,.68),"paving",8,8,.026);
   addMesh(scene, new THREE.CircleGeometry(13.5, 96), plaza, [0, -0.03, 0], null, [-Math.PI / 2, 0, 0]);
 
   const darkStone = material(0xbab696);
+  const footpath=finish(THREE,material(0xffefd6,.75),"paving",1,4,.032);
   const paleStone = material(0xe9e4d6);
   const gold = material(0xb79b6b, 0.48, 0.25);
   const water = new THREE.MeshStandardMaterial({ color: 0x399ba0, roughness: 0.2, metalness: 0.35 });
 
+  finish(THREE,water,"ripple",2,2,.018);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(13.5, 0.13, 8, 100), gold);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.03;
@@ -293,7 +299,7 @@ function createEnvironment() {
 
   for (const {position:[x,,z]} of chapters) {
     const angle = Math.atan2(x,z);
-    const path = box(scene, Math.sin(angle)*17.4, .015, Math.cos(angle)*17.4, 3.2, .08, 12, paleStone);
+    const path = box(scene, Math.sin(angle)*17.4, .015, Math.cos(angle)*17.4, 3.2, .08, 12, footpath);
     path.rotation.y = angle;
     for (const offset of [-1.52,1.52]) {
       const trim = box(scene,path.position.x+offset*Math.cos(angle), .06,
@@ -308,7 +314,9 @@ function createEnvironment() {
     scene.add(line);
   }
 
+  promenade(THREE,scene,chapters);
   createArchiveMonument(gold, paleStone, water);
+  animatePool=poolDetails(THREE,scene,{material,addMesh});
   createTrainingGate(gold, paleStone);
   createPlayer();
   scene.traverse(obj => { if (obj.isMesh && obj !== sky) obj.receiveShadow = true; });
@@ -362,16 +370,16 @@ function createTrainingArena() {
   trainingArenaRoot.name = "Level 05 · streamed training arena";
   scene.add(trainingArenaRoot);
 
-  const arenaFloor = material(0x273456, 0.94);
+  const arenaFloor=finish(THREE,material(0x4a6298,.54,.31),"deck",12,12,.017);
   addMesh(trainingArenaRoot, new THREE.CircleGeometry(26, 96), arenaFloor, [70, -0.12, 0], null, [-Math.PI / 2, 0, 0]);
-  addMesh(trainingArenaRoot, new THREE.CircleGeometry(21.5, 96), material(0x202949), [70, -0.07, 0], null, [-Math.PI / 2, 0, 0]);
+  addMesh(trainingArenaRoot, new THREE.CircleGeometry(21.5, 96), finish(THREE,material(0x394978,.46,.3),"deck",10,10,.022), [70, -0.07, 0], null, [-Math.PI / 2, 0, 0]);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(25.8, 0.28, 8, 120), material(0xb9a16f, 0.52, 0.24));
   ring.rotation.x = Math.PI / 2;
   ring.position.set(70, 0.06, 0);
   trainingArenaRoot.add(ring);
 
-  const concrete = material(0x5a5186);
-  const darkConcrete = material(0x384370);
+  const concrete = finish(THREE,material(0x9877cb,.53,.28),"guardrail");
+  const darkConcrete = finish(THREE,material(0x5269a7,.49,.35),"guardrail");
   const gold = new THREE.MeshBasicMaterial({color:0xffb964});
   const cover = [
     [-9, -7, 4.8, 1.5, 1.2], [8, -9, 4.2, 1.5, 1.2],
@@ -408,11 +416,12 @@ function disposeObjectTree(root) {
   const materials = new Set();
   const textures = new Set();
   root.traverse((object) => {
-    if (object.geometry && !sharedGeometries.has(object.geometry)) geometries.add(object.geometry);
+    if (object.isInstancedMesh) object.dispose();
+    if (!object.isSprite && object.geometry && !sharedGeometries.has(object.geometry)) geometries.add(object.geometry);
     const list = Array.isArray(object.material) ? object.material : (object.material ? [object.material] : []);
     list.forEach((entry) => {
       materials.add(entry);
-      if (entry.map) textures.add(entry.map);
+      if (entry.map && !entry.map.userData.shared) textures.add(entry.map);
     });
   });
   geometries.forEach((geometry) => geometry.dispose());
@@ -480,7 +489,7 @@ function createPavilion(chapter, index, parent = scene) {
   group.rotation.y = Math.atan2(-x, -z);
   parent.add(group);
 
-  const stone = material(index % 2 ? 0xe7e2d5 : 0xded9cb);
+  const stone = finish(THREE,material(index % 2 ? 0xfff4db : 0xf6ebcf),"masonry",1,1,.019);
   const shadow = material(0x8c9a8c);
   const accent = material(chapter.color, 0.42, 0.22);
   const dark = material(0x334a52);
@@ -568,7 +577,7 @@ function createLandmarkChunk(chunkX, chunkZ, parent) {
     buildingColors.forEach((hex, paletteIndex) => {
       const items = buildingData.filter(item => item.palette === paletteIndex);
       if (!items.length) return;
-      const mesh = new THREE.InstancedMesh(sharedBoxGeometry, material(hex), items.length);
+      const mesh = new THREE.InstancedMesh(sharedBoxGeometry, finish(THREE,material(hex),"masonry",2,2), items.length);
       items.forEach((item, index) => {
         setInstanceTransform(mesh, index, item.x, item.height / 2 - 0.15, item.z,
           item.width, item.height, item.width, item.rotation);
@@ -598,7 +607,7 @@ function createLandmarkChunk(chunkX, chunkZ, parent) {
       }
     });
     if (windows.length) {
-      const windowMesh = new THREE.InstancedMesh(sharedBoxGeometry, material(0x375c69, 0.4, 0.15), windows.length);
+      const windowMesh = new THREE.InstancedMesh(sharedBoxGeometry, nightGlow(material(0x375c69, 0.4, 0.15),1.3), windows.length);
       windows.forEach((item, index) => {
         setInstanceTransform(windowMesh, index, item.x, item.y, item.z, 0.32, 0.46, 0.035, item.rotation);
       });
@@ -622,18 +631,21 @@ function createLandmarkChunk(chunkX, chunkZ, parent) {
   if (treePositions.length) {
     hasContent = true;
     const trunkMesh = new THREE.InstancedMesh(
-      getCylinderGeometry(0.16, 0.22, 1.7, 8), material(0x8b7863), treePositions.length
+      getCylinderGeometry(0.16, 0.22, 1.7, 8), finish(THREE,material(0x97785b),"bark"), treePositions.length
     );
     const foliageMesh = new THREE.InstancedMesh(
-      new THREE.IcosahedronGeometry(1.1, 1), material(0xffffff), treePositions.length*3
+      new THREE.IcosahedronGeometry(1.1, 1), finish(THREE,material(0xffffff),"leaf"), treePositions.length*7
     );
     treePositions.forEach((item, index) => {
       setInstanceTransform(trunkMesh, index, item.x, 0.85, item.z, 1, 1, 1);
-      for (let j=0;j<3;j++) {
-        const k = index*3+j;
-        setInstanceTransform(foliageMesh, k, item.x+(j-1)*.6, j===1 ? 3 : 2,
-          item.z+Math.sin(j*4)*.35, .86, j===1 ? 1.35 : .92, .86, item.x);
-        foliageMesh.setColorAt(k,new THREE.Color([0x347764,0x7aa94e,0x53946a][j]));
+      for(let j=0;j<7;j++) {
+        const k=index*7+j, a=j*2.399+item.x;
+        const r=j===6 ? .05 : .94-j*.061;
+        const size=.78+Math.sin(j*7+item.x)*.17;
+        setInstanceTransform(foliageMesh,k,item.x+r*Math.sin(a),1.9+j*.28,
+          item.z+r*Math.cos(a),size,.86,size,a);
+        foliageMesh.setColorAt(k,new THREE.Color([0x33856b,0x46864d,0x508146,0x659c4c,0x7fa753,
+          0x87bb61,0xabc650][j]));
       }
       foliageMesh.castShadow = true;
       trunkMesh.castShadow = true;
@@ -781,9 +793,9 @@ function createPlayer() {
   player.add(playerRig);
   scene.add(player);
 
-  const shirt = material(0xb32d3a);
+  const shirt = finish(THREE,material(0xe2374a),"fabric",3,2);
   const skin = material(0xb97d59);
-  const pants = material(0x38424b);
+  const pants = finish(THREE,material(0x415370),"fabric");
   const shoes = material(0x202c34);
 
   const torso = addMesh(playerRig, new THREE.CapsuleGeometry(0.39, 0.64, 4, 8), shirt, [0, 1.25, 0]);
@@ -809,8 +821,8 @@ function createPlayer() {
   playerRig.add(leftLeg, rightLeg);
   for (const [leg, x] of [[leftLeg, -0.18], [rightLeg, 0.18]]) {
     addMesh(leg, new THREE.CylinderGeometry(0.12, 0.14, 0.65, 10), pants, [0, -0.32, 0]);
-    addMesh(leg, new THREE.BoxGeometry(.25,.14,.42), shoes, [0,-.64,.06]);
-    box(leg,0,-.704,.067,.262,.052,.432, material(0xf7e8cd));
+    addMesh(leg, bevel(THREE,.259,.163,.434,.068), shoes, [0,-.64,.06]);
+    addMesh(leg,bevel(THREE,.265,.054,.439,.026),material(0xf7e8cd),[0,-.704,.067]);
   }
 
   const halo = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.018, 6, 40), material(0xd6bb8b));
@@ -853,7 +865,8 @@ function updateMissionHud() {
   }
   if (player)player.visible=!trainingMode;
   // The mountain silhouettes cross the separate arena to the east of the city.
-  scene?.children.forEach(o=>{if(o.name==="ridge")o.visible=!trainingMode;});
+  scene?.children.forEach(o=>{if(o.name==="ridge"||o.name==="promenade")o.visible=!trainingMode;});
+  if(sky)sky.material.uniforms.arena.value=trainingMode?1:0;
 }
 
 function faceArena(){
@@ -874,8 +887,9 @@ function enterTrainingGround() {
   camera.updateProjectionMatrix();
   faceArena();
   syncWorldChunks(true);
-  scene.fog.near=36;
-  scene.fog.far=90;
+  paintTheme();
+  scene.fog.near=25;
+  scene.fog.far=73;
   createTrainingArena();
   updateMissionHud();
   $("locationName").textContent="PULSE ARENA";
@@ -890,6 +904,7 @@ function exitArena() {
   clearKeys();
   camera.fov=54;
   camera.updateProjectionMatrix();
+  paintTheme();
   scene.fog.near=36;
   scene.fog.far=105;
   updateMissionHud();
@@ -1386,7 +1401,7 @@ function updatePlayer(delta) {
     marker.beacon.visible = active;
     marker.beacon.rotation.y += delta * 1.9;
     marker.portal.material.emissiveIntensity = active ? 1.4 : unlocked ? .48 : .03;
-    marker.label.visible = active || (unlocked && player.position.distanceTo(marker.group.position) > 7);
+    marker.label.visible = innerWidth>640 && player.position.distanceTo(marker.group.position)>9 && (active || unlocked);
     marker.label.material.opacity = active ? 1 : .68;
   }
 }
@@ -1448,6 +1463,7 @@ function animate(now = 0) {
   }
 
   const time = now * 0.001;
+  if(!trainingMode)animatePool(time);
   markerObjects.forEach((marker, index) => {
     marker.beacon.position.y = 5.25 + Math.sin(time * 1.5 + index) * 0.12;
   });

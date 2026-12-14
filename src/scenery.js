@@ -1,7 +1,9 @@
+import {finish,halo} from "./surfaces.js?v=7";
+import {dressPavilion,nightGlow,outfit} from "./town.js?v=7";
 // The panorama and character details use the same renderer and materials as the plaza.
 export function createSky(THREE, scene) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(155, 40, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms:{night:{value:0}},
+    side: THREE.BackSide, depthWrite: false, uniforms:{night:{value:0},arena:{value:0}},
     vertexShader: `
       varying vec3 direction;
       void main() {
@@ -10,6 +12,7 @@ export function createSky(THREE, scene) {
       }`,
     fragmentShader: `
       uniform float night;
+      uniform float arena;
       varying vec3 direction;
       void main() {
         vec3 ray = normalize(direction);
@@ -21,7 +24,17 @@ export function createSky(THREE, scene) {
         float stars = smoothstep(.975,1.,seed) * (1.-smoothstep(.02,.16,length(fract(coords)-.5)));
         vec3 twilight = mix(vec3(.08,.13,.28),vec3(.004,.009,.045),smoothstep(-.14,.38,ray.y));
         twilight += vec3(.65,.87,1.) * (stars+smoothstep(.9983,.9986,sun)+.26*pow(sun,65.));
-        color = mix(color,twilight,night);
+        vec3 tint = mix(color,twilight,night);
+        vec3 dusk = mix(vec3(.62,.127,.205),vec3(.054,.028,.18),smoothstep(-.08,.45,ray.y));
+        dusk += vec3(.38,.12,.33)*exp(-pow(abs(ray.y-.26)*7.,2.));
+        vec3 moon = normalize(vec3(.34,.42,-1.));
+        float disc = clamp(dot(ray,moon),0.,1.);
+        float band = smoothstep(.967,.969,disc);
+        vec3 planet = mix(vec3(.63,.12,.19),vec3(1.,.85,.45),smoothstep(.18,.57,ray.y));
+        planet *= .86+.14*smoothstep(-.1,.12,sin(ray.y*210.));
+        dusk += vec3(.4,.11,.16)*pow(disc,18.);
+        dusk = mix(dusk+stars,planet,band);
+        color = mix(tint,dusk*(1.-night*.34),arena);
         gl_FragColor = vec4(color, 1.);
         #include <colorspace_fragment>
       }`
@@ -70,6 +83,7 @@ export function createStars(THREE, scene, count) {
   return Array.from({length: count}, (_, i) => {
     const star = new THREE.Group();
     star.add(new THREE.Mesh(geo, gold), new THREE.Mesh(rim, gold));
+    halo(THREE,star,0,0,0,0xffbd4e,2.1,.58);
     star.position.set(i % 2 ? .72 : -.72, 1.1, 15.5 + 3 * i);
     scene.add(star);
     return star;
@@ -77,7 +91,7 @@ export function createStars(THREE, scene, count) {
 }
 
 export function dressExplorer(THREE, rig, { box, material, addMesh }) {
-  const hair = material(0x201d26), leather = material(0x203445), brass = material(0xe2aa51);
+  const hair = finish(THREE,material(0x302739,.72),"bark",2,2,.007);
   const sphere = new THREE.SphereGeometry(1, 16, 12);
   const oval = (mat,x,y,z,w,h,d) => addMesh(rig,sphere,mat,[x,y,z],[w,h,d]);
   oval(hair,0,2.17,-.04,.31,.205,.29);
@@ -90,24 +104,15 @@ export function dressExplorer(THREE, rig, { box, material, addMesh }) {
     oval(hair,side*.108,2.04,.258,.022,.033,.015);
     addMesh(rig,new THREE.TorusGeometry(.089,.013,8,24),hair,[side*.11,2.04,.277],[1.09,.83,1]);
     box(rig,side*.21,2.054,.156,.018,.024,.26,hair);
-    box(rig,side*.207,1.54,-.083,.063,.32,.39,leather);
+    oval(hair,side*.129,2.14,-.23,.159,.136,.107);
   }
   box(rig,0,2.04,.275,.05,.023,.02,hair);
-  oval(leather,0,1.30,-.23,.302,.393,.163);
-  box(rig,0,1.20,-.35,.39,.21,.071,leather);
-  box(rig,0,1.315,-.385,.4,.018,.024,brass);
-  box(rig,0,1.51,-.367,.107,.086,.019,brass);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1,32),
-    new THREE.MeshBasicMaterial({color:0x182a38, transparent:true, opacity:.21, depthWrite:false}));
-  shadow.rotation.x = -Math.PI/2;
-  shadow.position.y = .08;
-  shadow.scale.set(.48,.32,1);
-  rig.parent.add(shadow);
+  outfit(THREE,rig,{material,addMesh,box});
 }
 
 export function detailPavilion(THREE, group, index, {box, cylinder, material, addMesh}) {
   const ink = material(0x233c46), rail = material(0xd7a958, .42, .2);
-  const glass = material(0x46737c, .32), ivory = material(0xffedc9);
+  const glass = nightGlow(material(0x46737c,.32),1.48), ivory = material(0xffedc9);
   for (const side of [-1,1]) {
     const x = 1.56*side;
     box(group,x,1.52,1.61,.96,1.29,.09,ink);
@@ -118,6 +123,7 @@ export function detailPavilion(THREE, group, index, {box, cylinder, material, ad
     box(group,side*2.225,1.53,1.63,.16,2.25,.19,ivory);
     cylinder(group,side*.83,.51,1.65,.21,.25,.26,rail,12);
   }
+  dressPavilion(THREE,group,{box,cylinder,material,addMesh});
   box(group,0,2.84,0,5.36,.14,3.82,ink);
   box(group,0,2.94,0,5.42,.07,3.88,rail);
   for (let i=0;i<3;i++) box(group,0,.05+i*.104,4.36-i*.38,2.72-i*.18,.13,.42,ivory);
@@ -133,7 +139,7 @@ export function detailPavilion(THREE, group, index, {box, cylinder, material, ad
     }
     addMesh(group,new THREE.IcosahedronGeometry(.4,1),glass,[0,3.92,0]);
   } else {
-    const tiles = material(index===4 ? 0x91543d : 0xad5d40);
+    const tiles = finish(THREE,material(index===4 ? 0xc26a4e : 0xda764f),"roof",4,1,.028);
     for (let i=0;i<3;i++) {
       const roof = addMesh(group,new THREE.CylinderGeometry(2.48-i*1.04,3.62-i*1.04,.46,4),
         tiles,[0,3.16+.43*i,0],[1,1,.73]);
