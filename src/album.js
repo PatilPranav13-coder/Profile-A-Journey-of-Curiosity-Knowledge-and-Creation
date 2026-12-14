@@ -124,7 +124,7 @@ export function showPages(body,chapter,createProjectCards) {
     count.textContent = "PAGE "+(i+1)+" / "+pageButtons.length;
     previous.disabled = i===0;
     next.disabled = i===pageButtons.length-1;
-    strip.scrollLeft=pageButtons[i].offsetLeft-strip.offsetLeft-18;
+    strip.scrollLeft=pageButtons[i].offsetLeft-18;
   }
   previous.onclick=()=>show(current-1);
   next.onclick=()=>show(current+1);

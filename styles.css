@@ -395,3 +395,13 @@ h1{font:500 clamp(40px,min(5vw,10vh),72px)/1.07 var(--display);letter-spacing:-.
 }
 @media(max-height:500px){.arcade .mission-hud,#combatBar{top:57px}#combatBar .tap-help,#combatBar .aim-help{display:none}.arcade .discovery-toast{top:16%;max-width:40vw}.arcade .mission-exit-button{bottom:105px}.jump{bottom:20px}}
 @media(prefers-reduced-motion:reduce){.page-copy .entry,#taskOptions.memory-grid .flipped{animation:none}}
+
+.arcade #shield{letter-spacing:2px;white-space:nowrap}
+@media(max-width:650px){
+ .arcade #shield{font-size:13px}
+ .arcade .shoot-button{right:18px;bottom:28px}
+ .arcade .arena-reset{right:14px;bottom:121px}
+}
+@media (max-width:810px) and (min-width:651px){
+ .arcade .mission-exit-button{bottom:130px}
+}

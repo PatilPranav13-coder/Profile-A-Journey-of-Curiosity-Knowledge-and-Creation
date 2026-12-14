@@ -7,15 +7,17 @@ Explore a 3D city, solve five challenges in sequence and unlock seven stories ab
 
 | Level | Task | Stories earned |
 | --- | --- | --- |
-| 01 | Follow the path through three gold stars | The Beginning |
-| 02 | Match three pairs of cards at the Academy | The Academy and The Curiosity Centre |
-| 03 | Put the four prototype steps in order | Research & Innovation and the project notebook |
-| 04 | Solve the Archive reflection at the pool | The Heritage Archives and The Principles Archive |
-| 05 | Tag all 20 inner obstacles in the training ground | My Future Ambitions |
+| 01 | Run through the stars. Jump for the second one with Space or Jump | The Beginning |
+| 02 | Pair up the three constellations in as few turns as possible | The Academy and The Curiosity Centre |
+| 03 | Rotate tiles to connect the whole circuit from IN to OUT | Research & Innovation and the project collection |
+| 04 | Echo four symbols at the pool, then make a decision about a flawed prototype | The Heritage Archives and The Principles Archive |
+| 05 | Clear four waves of robots in Pulse Arena | My Future Ambitions |
 
-After a task, read the stories and use the button at the bottom to start the next level. The journal reopens earned stories. The path button returns you to the approach to your current task. It never completes a task.
+Turn the illustrated pages with topic tabs, arrows or a swipe. The button at the bottom takes you to the next story or level. Use the journal to read earned stories and replay any cleared challenge. Practice runs leave your original progress intact.
 
-Each browser saves completed levels, collected stars and cleared obstacles under `pranav-experience-levels-v1`. The older free-exploration save is left untouched. The memory and prototype puzzles restart when closed.
+The moon and sun switch the interface and the city lighting. The default follows the device's color preference. Sound is optional and starts off. Theme, sound and the arena best score are saved locally.
+
+Each browser saves completed tasks, collected stars and cleared robots under `pranav-experience-levels-v1`. The older free-exploration save is left untouched. Puzzles restart when closed.
 
 ### Run locally
 Node.js 20+ is recommended for the checks. No package installation is required for the game itself.
@@ -64,14 +66,17 @@ Progress is stored in browser LocalStorage. It is visitor-controlled and must ne
 GitHub Pages does not let this repository configure arbitrary HTTP response headers. See SECURITY.md for controls that require a hosting provider or reverse proxy.
 
 
-### Level 05 — Inner Strength
-The interactive training ground contains 20 roaming, named obstacle figures representing challenges such as fear, lack of confidence and self-doubt. Use WASD to move, drag to aim, and click or press Space to tag targets. Arena cover blocks movement and line-of-sight. Each cleared target is saved locally. Only a validated 20/20 clear unlocks **My Future Ambitions**.
+### Level 05 — Pulse Arena
+
+Move with WASD, the arrow keys or touch controls. Click or tap a bot to fire a pulse. On desktop you can hold the left button to fire, right-drag to turn, or choose Mouse look to follow the cursor. Escape releases the mouse. In mouse look, use the crosshair and hold the mouse button or Space. On phones, drag to turn, tap a robot or hold Fire for the center of the screen. Recenter restores the starting view.
+
+Sidestep the pink orbs and use cover to protect your five shield points. If you run out of shields, you return to the starting spot and lose up to 150 points. Previous clears are kept. The last two waves have extra armor. Chain hits for more points. The twenty robots represent the named inner obstacles in the profile. Defeating all twenty unlocks the last story.
 
 ### Startup-performance architecture (v0.5.0)
 - The opening page does not import Three.js or create a WebGL context.
 - Three.js 0.187.0 is dynamically imported only after the visitor selects **Enter the experience**.
 - The city is generated on demand after that click; the loading overlay reports real startup stages and elapsed time.
-- Level 05's training arena and twenty obstacle characters are created only when the player enters that mission.
+- Level 05's training arena and robot waves are created only when the player enters that mission.
 - Repeated city buildings, windows, trees and colonnade pieces use `InstancedMesh`; shared box/cylinder geometries reduce geometry allocation.
 - Canvas nameplates are smaller, and renderer pixel ratio/antialiasing adapt to lower-power devices.
 - The game records the measured first interactive startup duration in `window.__PRANAV_STARTUP__` and the browser console. The 10-second value is a target, not a guaranteed SLA; actual performance depends on connection, CDN response, browser and device.
