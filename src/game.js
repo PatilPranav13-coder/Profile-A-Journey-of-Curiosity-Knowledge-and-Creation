@@ -204,15 +204,15 @@ function createEnvironment() {
   fill.position.set(30, 20, -30);
   scene.add(fill);
 
-  const ground = material(0xd4d6c9);
+  const ground = material(0x9bb385);
   addMesh(scene, new THREE.PlaneGeometry(220, 220), ground, [0, -0.18, 0], null, [-Math.PI / 2, 0, 0]);
 
   const floor = material(0x8eaf83);
-  addMesh(scene, new THREE.CircleGeometry(39, 96), floor, [0, -0.08, 0], null, [-Math.PI / 2, 0, 0]);
+  addMesh(scene, new THREE.CircleGeometry(59, 96), floor, [0, -0.08, 0], null, [-Math.PI / 2, 0, 0]);
   const plaza = material(0xe2dfd1);
   addMesh(scene, new THREE.CircleGeometry(13.5, 96), plaza, [0, -0.03, 0], null, [-Math.PI / 2, 0, 0]);
 
-  const darkStone = material(0xaab4a7);
+  const darkStone = material(0xbab696);
   const paleStone = material(0xe9e4d6);
   const gold = material(0xb79b6b, 0.48, 0.25);
   const water = new THREE.MeshStandardMaterial({ color: 0x399ba0, roughness: 0.2, metalness: 0.35 });
@@ -233,9 +233,9 @@ function createEnvironment() {
     }
   }
   for (let radius = 8; radius <= 32; radius += 4) {
-    const line = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.025, 4, 120), darkStone);
+    const line = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.044, 6, 120), darkStone);
     line.rotation.x = Math.PI / 2;
-    line.position.y = 0.015;
+    line.position.y = radius < 13 ? -.035 : -.072;
     scene.add(line);
   }
 
@@ -261,6 +261,7 @@ function createEnvironment() {
 
 function createTrainingGate(gold, stone) {
   const gate = new THREE.Group();
+  gate.name = 'strength-gate';
   gate.position.set(3.5, 0, 7.4);
   scene.add(gate);
   box(gate, -1.15, 1.65, 0, 0.28, 3.3, 0.38, stone);
@@ -423,7 +424,8 @@ function createArchiveMonument(gold, stone, water) {
   pedestal.rotation.y = 0;
   // Put the bronze plaque on the side facing the approaching player.
   const plaque = box(scene, 0, 1.0, 4.70, 0.72, 0.55, 0.08, gold);
-  const label = makeLabel("THE ARCHIVE");
+  const label = makeLabel("04 · THE ARCHIVE");
+  label.name = "archive-label";
   label.position.set(0, 2.5, 4.55);
   scene.add(label);
 
@@ -511,12 +513,12 @@ function createLandmarkChunk(chunkX, chunkZ, parent) {
     Math.floor(z / LANDMARK_CHUNK_SIZE) === chunkZ;
   let hasContent = false;
 
-  const buildingColors = [0xc0c8bc, 0xb8c1b8, 0xd0c6b2, 0x9eafa6, 0xc4c8bd];
+  const buildingColors = [0xd29c70, 0xcca889, 0xeab982, 0x96b3ab, 0x93abaa];
   const buildingData = [];
   for (let i = 0; i < 24; i += 1) {
     const angle = i / 24 * Math.PI * 2;
     const radius = 43 + (i % 3) * 3;
-    const height = 5 + (i % 5) * 1.9;
+    const height = 4 + (i % 5) * 1.55;
     const width = 4 + (i % 3) * 0.8;
     const x = Math.sin(angle) * radius;
     const z = Math.cos(angle) * radius;
@@ -953,6 +955,10 @@ function levelNumber(index) {
 
 function updateProgress() {
   const next = LEVELS[completed];
+  if (environmentReady) {
+    scene.getObjectByName("archive-label").visible = completed === 3;
+    scene.getObjectByName("strength-gate").visible = completed === 4;
+  }
   $("questTitle").textContent = next ? "Level " + levelNumber(completed) + " · " + next.name : "Journey complete";
   $("questDescription").textContent = next
     ? next.instruction + (completed === 0 ? "  " + stars + " / 3 collected." : "")
@@ -968,6 +974,8 @@ function updateProgress() {
 function approachLevel() {
   if (trainingMode) return;
   clearKeys();
+  $("interactButton").hidden = true;
+  $("nearbyHint").hidden = true;
   const goal = LEVELS[completed]?.location;
   const chapter = chapters.find(c => c.id === goal);
   if (chapter) {
@@ -1449,6 +1457,7 @@ function updatePlayer(delta) {
   }
 
   collectStar();
+  if (anyPanelOpen()) return;
   const nearest = closestInteraction();
   const goal = LEVELS[completed]?.location;
   const current = nearest && nearest.id === goal;
@@ -1456,7 +1465,8 @@ function updatePlayer(delta) {
   $("nearbyHint").hidden = !nearest;
   if (nearest) {
     $("interactLabel").textContent = current ? (nearest.type === "mission" ? "ENTER TRAINING GROUND" : "START TASK") : "READ AGAIN";
-    $("nearbyText").textContent = current ? LEVELS[completed].name : nearest.chapter.name;
+    const hint = current ? LEVELS[completed].name : nearest.chapter.name;
+    if ($("nearbyText").textContent !== hint) $("nearbyText").textContent = hint;
   }
   const location = trainingMode ? "INNER STRENGTH" :
     nearest ? $("nearbyText").textContent : "THE CITY OF CURIOSITY";
@@ -1467,7 +1477,8 @@ function updatePlayer(delta) {
     marker.beacon.visible = active;
     marker.beacon.rotation.y += delta * 1.9;
     marker.portal.material.emissiveIntensity = active ? 1.4 : unlocked ? .48 : .03;
-    marker.label.material.opacity = active || unlocked ? 1 : .56;
+    marker.label.visible = active || (unlocked && player.position.distanceTo(marker.group.position) > 7);
+    marker.label.material.opacity = active ? 1 : .68;
   }
 }
 
@@ -1483,11 +1494,11 @@ function updateCamera(delta) {
   if (trainingMode) {
     cameraTarget.set(
       player.position.x + Math.sin(yaw) * 24,
-      player.position.y + 1.45,
+      player.position.y + .9 - pitch*5,
       player.position.z + Math.cos(yaw) * 24
     );
   } else {
-    cameraTarget.set(player.position.x, player.position.y + 1.25, player.position.z);
+    cameraTarget.set(player.position.x, player.position.y + 2.4, player.position.z);
   }
   camera.lookAt(cameraTarget);
   sky.position.copy(camera.position);
@@ -1518,7 +1529,7 @@ function animate(now = 0) {
   if (!renderLoopCanRun()) return;
   rafId = requestAnimationFrame(animate);
 
-  const delta = Math.min(clockStep.getDelta(), 0.04);
+  const delta = Math.min(clockStep.getDelta(), 0.085);
   updatePlayer(delta);
   updateCamera(delta);
   shotCooldown = Math.max(0, shotCooldown - delta);

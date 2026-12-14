@@ -28,7 +28,7 @@ export function createSky(THREE, scene) {
     for (let i = 0; i <= n; i++) {
       const angle = 2 * Math.PI * i / n;
       const x = Math.sin(angle) * radius, z = Math.cos(angle) * radius;
-      const y = 14 - row * 5 + 3 * Math.cos(angle * 4 + row) +
+      const y = 10 - row * 4 + 3 * Math.cos(angle * 4 + row) +
         1.6 * Math.sin(angle * 9 - row) + Math.sin(angle * 23);
       positions.push(x, -2, z, x, y, z);
       const k = i * 2;
@@ -56,12 +56,12 @@ export function createStars(THREE, scene, count) {
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: .08, bevelSize: .036, bevelThickness: .04, bevelSegments: 2
   });
-  const gold = new THREE.MeshStandardMaterial({color:0xffcc48, emissive:0xb86304, metalness:.28, roughness:.28});
+  const gold = new THREE.MeshStandardMaterial({color:0xffbb18, emissive:0xf17504, metalness:.28, roughness:.28});
   const rim = new THREE.TorusGeometry(.61, .022, 8, 40);
   return Array.from({length: count}, (_, i) => {
     const star = new THREE.Group();
     star.add(new THREE.Mesh(geo, gold), new THREE.Mesh(rim, gold));
-    star.position.set(0, 1.1, 15.5 + 3 * i);
+    star.position.set(i % 2 ? .72 : -.72, 1.1, 15.5 + 3 * i);
     scene.add(star);
     return star;
   });
