@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
+
+const site = "https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosity-Knowledge-and-Creation/";
+const run = process.env.GITHUB_REF === "refs/heads/audit/live-pages-pr-8" &&
+  process.env.GITHUB_EVENT_NAME === "push";
+
+test("Live GitHub Pages game starts, opens chapter one and restores progress", {
+  skip: !run, timeout: 180000
+}, async () => {
+  // Keep the test dependency confined to the disposable runner.
+  const dir = mkdtempSync(join(tmpdir(), "pages-check-"));
+  execFileSync("npm", ["install", "--prefix", dir, "--no-audit", "--no-fund",
+    "--ignore-scripts", "--no-save", "playwright-core@1.58.2"], { timeout: 45000 });
+  const { chromium } = createRequire(join(dir, "check.cjs"))("playwright-core");
+  const browser = await chromium.launch({
+    channel: "chrome", args: ["--enable-unsafe-swiftshader"]
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 880, height: 600 } });
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    page.on("requestfailed", req => console.log("Request failed", req.url(), req.failure()));
+    page.on("console", msg => {
+      if (msg.type() === "error") console.log("Browser error", msg.text().slice(0, 400));
+    });
+    page.on("response", res => console.log(res.status(), res.url()));
+    async function enter() {
+      await page.locator("#startButton").click();
+      await page.locator("#game:visible, #errorMessage:visible").first().waitFor();
+      assert.equal(await page.locator("#errorMessage").isVisible(), false,
+        await page.locator("#errorMessage").textContent());
+      const canvas = page.locator("#scene canvas");
+      await canvas.waitFor();
+      assert.ok(await canvas.evaluate(c => {
+        const gl = c.getContext("webgl2");
+        return gl && !gl.isContextLost() && gl.drawingBufferWidth > 0;
+      }));
+      console.log("Interactive WebGL world", await page.locator("#progressText").innerText());
+    }
+    const response = await page.goto(site);
+    assert.equal(response.status(), 200);
+    assert.equal(page.url(), site);
+    assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content"), /three\.core\.js/);
+    await enter();
+    await page.keyboard.down("w");
+    try {
+      await page.locator("#nearbyText").filter({ hasText: "The Beginning" }).waitFor({ timeout: 50000 });
+    } finally {
+      await page.keyboard.up("w");
+    }
+    console.log("W reached", await page.locator("#nearbyText").innerText());
+    await page.keyboard.press("e");
+    await page.locator("#storyPanel").waitFor();
+    const title = await page.locator("#panelTitle").innerText();
+    assert.match(title, /Every journey begins somewhere/i);
+    console.log("E opened", title);
+    await page.keyboard.press("Escape");
+    await page.locator("#storyPanel").waitFor({state: "hidden"});
+    await page.keyboard.press("j");
+    const journal = page.locator("#journalPanel");
+    await journal.waitFor();
+    const first = journal.locator(".journal-row").first();
+    assert.equal(await first.locator("strong").innerText(), "DISCOVERED");
+    console.log("J opened journal", await first.innerText());
+    await page.keyboard.press("j");
+    await journal.waitFor({state: "hidden"});
+    await page.reload();
+    await enter();
+    await page.locator("#journalButton").click();
+    await journal.waitFor();
+    assert.equal(await first.locator("strong").innerText(), "DISCOVERED");
+    console.log("Restored after reload", await first.innerText());
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
