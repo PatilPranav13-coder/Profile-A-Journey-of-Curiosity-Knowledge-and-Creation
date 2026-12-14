@@ -1757,6 +1757,9 @@ function bindControls() {
       forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD"
     }[button.dataset.move];
 
+    // A held move can open a story under the finger. Suppress the synthetic
+    // tap on release so it can't dismiss the reward or activate its buttons.
+    button.addEventListener("touchstart", event => event.preventDefault(), { passive: false });
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
