@@ -75,3 +75,15 @@ test("pilots change direction, avoid scenery and stay on the court across frame 
     }
   }
 });
+
+test("the last Skater moves back into a narrow field of view",()=>{
+  const last={pos:{x:62,y:0,z:6},pilot:makePilot("skater",0)};
+  const position={x:70,z:21.5};
+  let visibleFrames=0;
+  for(let frame=0;frame<600;frame++){
+    moveBot(last,[last],position,[],4,.46,1/60);
+    const halfWidth=(position.z-last.pos.z)*.46*Math.tan(38*Math.PI/180);
+    if(Math.abs(last.pos.x-70)<halfWidth)visibleFrames++;
+  }
+  assert.ok(visibleFrames>360);
+});

@@ -61,7 +61,9 @@ export function moveBot(bot, neighbors, player, walls, wave, aspect, dt) {
   const px=player.x-70,pz=player.z, dist=Math.hypot(px,pz);
   const ux=dist>2?px/dist:0, uz=dist>2?pz/dist:1;
   const width=clamp(aspect*5.5,2.35,4.7);
-  const lane=(p.slot-2)*width;
+  // Collapse empty lanes rather than parking the final bot at the edge of a phone screen.
+  const spread=neighbors.length===1?.26:neighbors.length===2?.59:1;
+  const lane=(p.slot-2)*width*spread;
   const forward=clamp(dist-16+(p.slot%2?-2.6:1.2)+role.orbit,-6,8);
   const targetX=70+ux*forward+uz*lane;
   const targetZ=uz*forward-ux*lane;

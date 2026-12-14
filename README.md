@@ -68,7 +68,7 @@ GitHub Pages does not let this repository configure arbitrary HTTP response head
 
 ### Level 05 — Pulse Arena
 
-Move with WASD, the arrow keys or touch controls. Click or tap a bot to fire a pulse. On desktop you can hold the left button to fire, right-drag to turn, or choose Mouse look to follow the cursor. Escape releases the mouse. In mouse look, use the crosshair and hold the mouse button or Space. On phones, drag to turn, tap a robot or hold Fire for the center of the screen. Recenter restores the starting view.
+Move with WASD, the arrow keys or touch controls. Click or tap a bot to fire a pulse. On desktop you can hold the left button to fire, right-drag to turn, or choose Mouse look to follow the cursor. Escape releases the mouse. In mouse look, use the crosshair and hold the mouse button or Space. On phones, drag to turn, tap a robot or hold Fire for the center of the screen. Blue arrows at the edges point toward off-screen robots. Tap one to turn or use Recenter to restore the starting view.
 
 Sidestep the pink orbs and use cover to protect your five shield points. If you run out of shields, you return to the starting spot and lose up to 150 points. Previous clears are kept. Watch the gold ring close before a pulse. The robot picks its destination when the ring appears. Move after the cue to dodge. Chain hits for more points. The twenty robots represent the named inner obstacles in the profile. Defeating all twenty unlocks the last story.
 
