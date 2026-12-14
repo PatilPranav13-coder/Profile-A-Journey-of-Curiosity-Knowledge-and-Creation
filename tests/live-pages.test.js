@@ -43,6 +43,18 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
       }));
       console.log("Interactive WebGL world", await page.locator("#progressText").innerText());
     }
+    const network = await page.context().newCDPSession(page);
+    await network.send("Network.enable");
+    const icons = [];
+    const missing = [];
+    network.on("Network.responseReceived", ({ response }) => {
+      const { url, status, mimeType } = response;
+      if (url.includes("favicon")) {
+        console.log("Favicon request", status, mimeType, url);
+        icons.push({ url, status, mimeType });
+      }
+      if (status >= 400) missing.push(url);
+    });
     const response = await page.goto(site);
     assert.equal(response.status(), 200);
     assert.equal(page.url(), site);
@@ -76,6 +88,12 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
     await journal.waitFor();
     assert.equal(await first.locator("strong").innerText(), "DISCOVERED");
     console.log("Restored after reload", await first.innerText());
+    const icon = new URL("favicon.svg", site).href;
+    assert.equal(await page.locator('link[rel="icon"]').evaluate(el => el.href), icon);
+    assert.ok(icons.some(r => r.url === icon && r.status === 200 && r.mimeType === "image/svg+xml"));
+    assert.ok(!icons.some(r => r.url.endsWith("/favicon.ico")));
+    assert.deepEqual(missing, []);
+    console.log("Live favicon passed with no missing resources");
     await page.close();
 
     const phone = await browser.newPage({
