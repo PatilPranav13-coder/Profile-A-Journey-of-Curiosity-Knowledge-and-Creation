@@ -1164,12 +1164,9 @@ function answerPuzzle(answer) {
   feedback.textContent = "Correct. Principles give achievement its meaning. The Archive reflection is complete; Level 05 still requires all twenty inner obstacles to be cleared.";
 
   window.setTimeout(() => {
-    $("puzzlePanel").hidden = true;
     solvingPuzzle = false;
-    $("puzzlePanel").querySelector(".panel-close").disabled = false;
-    document.querySelectorAll(".puzzle-option").forEach((button) => {
-      button.disabled = false;
-    });
+    closePanels();
+    clearPuzzleFeedback();
     showToast("ARCHIVE REFLECTION COMPLETE · LEVEL 05 REMAINS SEALED");
   }, 950);
 }
