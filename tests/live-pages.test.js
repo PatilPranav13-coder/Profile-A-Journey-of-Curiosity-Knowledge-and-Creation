@@ -71,7 +71,7 @@ test("Play through every level on the public GitHub Pages URL and verify all sto
     assert.equal(response.status(),200);
     assert.equal(page.url(),site);
     console.log("Live URL",page.url());
-    assert.equal(await $('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=6");
+    assert.equal(await $('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=7");
     await page.emulateMedia({colorScheme:"dark"});
     await page.waitForFunction(()=>document.documentElement.dataset.theme==="dark");
     await page.emulateMedia({colorScheme:"light"});
@@ -175,6 +175,16 @@ test("Play through every level on the public GitHub Pages URL and verify all sto
     await next();
     await $("#missionHud").waitFor({timeout:6000});
     await page.waitForTimeout(1000);
+    await page.mouse.move(215,292);
+    await page.mouse.down({button:"right"});
+    await page.mouse.move(625,292,{steps:4});
+    await page.mouse.up({button:"right"});
+    await $("#turnLeft").waitFor({timeout:7000});
+    await $("#turnLeft").click();
+    await $("#resetView").click();
+    console.log("Arena edge control and reset view passed");
+    await $("#pulseWarning").waitFor({timeout:15000});
+    console.log("Arena warning cue appeared");
     for (let i=0;i<130 && await $("#missionHud").isVisible();i++) {
       const points = await page.evaluate(()=>window.projectObstacles());
       const visible = points.filter(([x,y,z])=> x>10 && x<810 && y>90 && y<490 && z<1 && z>0);
@@ -261,7 +271,7 @@ test("Touch-only playthrough of the deployed game and verify all story gates", {
     assert.equal(response.status(),200);
     assert.equal(page.url(),site);
     console.log("Live URL",page.url());
-    assert.equal(await $('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=6");
+    assert.equal(await $('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=7");
     await $("#intro .theme-toggle").tap();
     assert.equal(await $("html").getAttribute("data-theme"),"dark");
     await page.reload();
@@ -348,9 +358,21 @@ test("Touch-only playthrough of the deployed game and verify all story gates", {
     await next();
     await $("#missionHud").waitFor({timeout:6000});
     await page.waitForTimeout(1000);
+    await $("#pulseWarning").waitFor({timeout:15000});
+    console.log("Arena warning cue appeared");
     for (let i=0;i<130 && await $("#missionHud").isVisible();i++) {
       const points = await page.evaluate(()=>window.projectObstacles());
       const visible = points.filter(([x,y,z])=> x>10 && x<380 && y>225 && y<640 && z<1 && z>0);
+      if(!visible.length && points.length) {
+        const goal=points.find(p=>p[2]<1) || points[0];
+        const dx=goal[2]>1 ? 90 : Math.max(-90,Math.min(90,(goal[0]-195)*.51));
+        const input=await page.context().newCDPSession(page);
+        for(const [type,x] of [["touchStart",180],["touchMove",180+dx],["touchEnd",0]]){
+          await input.send("Input.dispatchTouchEvent",{type,touchPoints:x?[{x,y:500}]:[]});
+        }
+        await input.detach();
+      }
+
       if (visible.length) {
         const [x,y] = visible[i%visible.length];
         await page.touchscreen.tap(x,y);
