@@ -27,7 +27,7 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
     page.on("pageerror", e => errors.push(e.message));
     page.on("requestfailed", req => console.log("Request failed", req.url(), req.failure()));
     page.on("console", msg => {
-      if (msg.type() === "error") console.log("Browser error", msg.text().slice(0, 400));
+      if (msg.type() === "error") console.log("Browser error", msg.location().url, msg.text().slice(0, 400));
     });
     page.on("response", res => console.log(res.status(), res.url()));
     async function enter() {
@@ -76,6 +76,32 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
     await journal.waitFor();
     assert.equal(await first.locator("strong").innerText(), "DISCOVERED");
     console.log("Restored after reload", await first.innerText());
+    await page.close();
+
+    const phone = await browser.newPage({
+      viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
+    });
+    phone.on("pageerror", e => errors.push(e.message));
+    await phone.goto(site);
+    await phone.locator("#startButton").tap();
+    await phone.locator("#scene canvas").waitFor();
+    const forward = phone.locator('[data-move="forward"]');
+    await forward.waitFor();
+    const box = await forward.boundingBox();
+    const cdp = await phone.context().newCDPSession(phone);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]
+    });
+    try {
+      await phone.locator("#nearbyText").filter({ hasText: "The Beginning" }).waitFor({ timeout: 40000 });
+    } finally {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    await phone.locator("#interactButton").tap();
+    await phone.locator("#storyPanel").waitFor();
+    assert.equal(await phone.locator("#panelTitle").innerText(), title);
+    console.log("Touch movement and chapter tap passed at 390x844", title);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
