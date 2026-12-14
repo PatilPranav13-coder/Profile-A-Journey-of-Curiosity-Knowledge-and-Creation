@@ -202,3 +202,43 @@ h1{font:500 clamp(40px,min(5vw,10vh),72px)/1.07 var(--display);letter-spacing:-.
   .guide-button{margin-top:4px;padding:5px}
 }
 @media(pointer:coarse) and (min-width:801px){.mission-exit-button{bottom:142px}}
+
+/* Keep the subject in frame even though the original has extra space above. */
+.portrait {
+  display: block;
+  object-fit: cover;
+  object-position: 48% 79%;
+  border-radius: 50%;
+  border: 3px solid var(--cream);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.intro-nav .portrait {
+  width: 46px;
+  height: 46px;
+  flex: none;
+}
+@media (max-height: 620px) {
+  .intro-nav .portrait { width: 40px; height: 40px; }
+}
+@media (min-width: 801px) {
+  .intro-nav { position: static; }
+  .intro-nav .portrait {
+    position: absolute;
+    z-index: 3;
+    left: 74%;
+    top: 48%;
+    transform: translate(-50%, -50%);
+    width: min(26vw, 44vh, 380px);
+    height: auto;
+    aspect-ratio: 1;
+    border-width: 5px;
+    box-shadow: 0 0 0 1px var(--gold), 0 16px 44px #14233333;
+  }
+}
+.panel-body .portrait {
+  float: left;
+  margin: 3px 18px 10px 1px;
+  width: clamp(80px, 22vw, 136px);
+  height: auto;
+  aspect-ratio: 1;
+}
