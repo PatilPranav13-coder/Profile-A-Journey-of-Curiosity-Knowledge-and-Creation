@@ -10,7 +10,7 @@ const site = "https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosi
 const run = process.env.GITHUB_REF === "refs/heads/audit/live-pages-pr-8" &&
   process.env.GITHUB_EVENT_NAME === "push";
 
-test("Live GitHub Pages game starts, opens chapter one and restores progress", {
+test("Live portrait loads at the start and after level one on desktop and touch", {
   skip: !run, timeout: 180000
 }, async () => {
   // Keep the test dependency confined to the disposable runner.
@@ -31,6 +31,26 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
     });
     page.on("response", res => console.log(res.status(), res.url()));
     // A locator click may scroll even when the user cannot. Check the actual screen.
+    async function checkPortrait(target, parent) {
+      const photo = target.locator(parent + " .portrait");
+      await photo.waitFor({state: "visible"});
+      const info = await photo.evaluate(async img => {
+        await img.decode();
+        const r = img.getBoundingClientRect();
+        return {
+          inFrame: r.x >= 0 && r.right <= innerWidth && r.y >= 0 && r.bottom <= innerHeight,
+          topmost: document.elementFromPoint(r.x + r.width/2, r.y + r.height/2) === img,
+          width: r.width, height: r.height, fit: getComputedStyle(img).objectFit,
+          image: img.currentSrc, pixels: [img.naturalWidth, img.naturalHeight]
+        };
+      });
+      console.log("Portrait", parent, target.viewportSize(), info.width, info.pixels);
+      assert.deepEqual(info.pixels,[1536,2046]);
+      assert.ok(info.inFrame && info.topmost);
+      assert.ok(info.width >= 40 && Math.abs(info.width - info.height) < 1);
+      assert.equal(info.fit, "cover");
+      assert.equal(info.image, new URL("pranav.jpg", site).href);
+    }
     async function startPoint(target) {
       const point = await target.locator("#startButton").evaluate(button => {
         const { left, top, right, bottom, width, height } = button.getBoundingClientRect();
@@ -70,11 +90,12 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
     const response = await page.goto(site);
     assert.equal(response.status(), 200);
     assert.equal(page.url(), site);
-    assert.equal(await page.locator('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=4");
-    assert.equal(await page.locator('script[type=module]').getAttribute("src"), "./src/game.js?v=4.1");
+    assert.equal(await page.locator('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=5");
+    assert.equal(await page.locator('script[type=module]').getAttribute("src"), "./src/game.js?v=5.1");
     assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content"), /three\.core\.js/);
     for (const [width, height] of [[1918,828], [1366,640], [844,390], [320,568], [1279,552]]) {
       await page.setViewportSize({ width, height });
+      await checkPortrait(page, "#intro");
       const { bottom } = await startPoint(page);
       console.log("Start button visible and clickable", width, height, bottom);
     }
@@ -85,6 +106,7 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
       finally { await page.keyboard.up("w"); }
     };
     await walk("#storyPanel");
+    await checkPortrait(page, "#storyPanel");
     const title = await page.locator("#panelTitle").innerText();
     assert.match(title,/Every journey begins somewhere/i);
     console.log("Level one cleared",title);
@@ -112,7 +134,8 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
       viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
     });
     phone.on("pageerror", e => errors.push(e.message));
-    await phone.goto(site + "?v=4");
+    await phone.goto(site + "?v=5");
+    await checkPortrait(phone, "#intro");
     const tap = await startPoint(phone);
     await phone.touchscreen.tap(tap.x, tap.y);
     await phone.locator("#scene canvas").waitFor();
@@ -132,6 +155,7 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
 
     await phone.waitForTimeout(500);
     await phone.locator("#storyPanel").waitFor({timeout:1000});
+    await checkPortrait(phone, "#storyPanel");
     assert.equal(await phone.locator("#panelTitle").innerText(), title);
     console.log("Level one touch controls passed at 390x844", title);
     await phone.locator("#continueButton").tap();
@@ -205,7 +229,7 @@ test("Play through every level on the public GitHub Pages URL and verify all sto
     assert.equal(response.status(),200);
     assert.equal(page.url(),site);
     console.log("Live URL",page.url());
-    assert.equal(await $('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=4");
+    assert.equal(await $('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=5");
     const button = await $("#startButton").boundingBox();
     assert.ok(button.y+button.height<560);
     await page.mouse.click(button.x+20,button.y+22);
