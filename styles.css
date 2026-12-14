@@ -164,6 +164,45 @@ h1{font:500 clamp(40px,min(5vw,10vh),72px)/1.07 var(--display);letter-spacing:-.
 #startButton:disabled{opacity:.7;cursor:wait}
 @media(prefers-reduced-motion:reduce){.loading-meter span{transition:none!important}}
 
+/* Level tasks and story rewards */
+.guide-button,.journal-story{font:700 11px var(--sans);background:transparent;color:#285852;border:0;padding:9px 0;text-align:left}
+.guide-button{display:block;width:100%;padding:10px 12px;margin-top:13px;border:1px solid #99b5a8;background:#e7efe9;text-align:center}
+.journal-story{display:block;padding:9px 12px;border-left:2px solid var(--gold);margin-top:6px}
+.guide-button:hover,.journal-story:hover{background:#d6e3dc}
+#taskOptions .puzzle-option{min-height:48px;justify-content:center;font-size:14px;text-align:center}
+.memory-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.memory-grid .puzzle-option{min-height:72px!important;background:#1e3843;color:#fff7e5;padding:9px}
+.memory-grid .flipped{background:#e2ede3;color:#23433d}
+#taskOptions button:disabled{opacity:1;background:#d8e8df;color:#255849;border-color:#8cb398}
+#taskOptions button:disabled::before{content:"✓ "}
+#taskName{text-transform:uppercase}
+#puzzleFeedback{min-height:2em;margin-bottom:0}
+.quest-card{border-top:3px solid #c49a5b}
+.quest-card .quest-title{font-size:16px;line-height:1.25}
+#progressBar{transition:width .25s}
+.discovery-toast,.nearby-hint{pointer-events:none}
+.nearby-hint{top:68%;max-width:94vw;white-space:normal;text-align:center}
+@media(max-width:600px),(max-height:520px){
+  .quest-card{width:185px;max-width:55vw;top:70px;padding:10px}
+  .quest-card .card-kicker,.quest-card .progress-caption{display:none}
+  .quest-card .quest-title{font-size:13px;margin:0 0 4px}
+  .quest-card p{font-size:11px;line-height:1.35;margin:0 0 8px}
+  .guide-button{font-size:10px;margin-top:8px;padding:8px 3px}
+  .story-panel{padding:12px}
+  .panel-card{max-height:92vh}
+  #taskOptions .puzzle-option{font-size:12px}
+  .discovery-toast{top:auto;bottom:100px;text-align:center;max-width:80vw}
+}
+@media(max-height:520px){
+  .game-topbar{height:50px}
+  .quest-card,.mission-hud{top:55px}
+  .controls-note,.mission-hud p,.quest-card .progress-track{display:none}
+  .touch-controls{bottom:10px}
+  .mission-exit-button{bottom:100px;left:10px}
+  .guide-button{margin-top:4px;padding:5px}
+}
+@media(pointer:coarse) and (min-width:801px){.mission-exit-button{bottom:142px}}
+
 /* Keep the subject in frame even though the original has extra space above. */
 .portrait {
   display: block;

@@ -112,10 +112,10 @@ test("render loop has an explicit lifecycle and does not run during boot", async
 test("training mission requires the Archive reflection and limits raycast distance", async () => {
   const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
   const progress = await readFile(new URL("../src/progress.js", import.meta.url), "utf8");
-  assert.match(game, /canEnterTrainingGround\(puzzleSolved/);
+  assert.match(game, /canEnterTrainingGround\(completed/);
   assert.match(game, /shotRaycaster\.far = 40/);
-  assert.match(game, /SOLVE THE ARCHIVE REFLECTION TO ENTER LEVEL 05/);
-  assert.match(progress, /return puzzleSolved === true && missionComplete !== true/);
+  assert.match(game, /Complete the Archive reflection before entering Level 05/);
+  assert.match(progress, /return completed === 4/);
 });
 
 test("validation workflow concurrency is isolated per ref", async () => {

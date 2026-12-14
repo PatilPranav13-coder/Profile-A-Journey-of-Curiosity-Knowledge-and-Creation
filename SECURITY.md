@@ -16,7 +16,7 @@ Do not commit secrets, API keys, access tokens, credentials, private personal da
 - Project links are checked against an exact GitHub owner and public-repository allowlist. Private repositories are excluded.
 - External links use `noopener noreferrer` and `no-referrer`.
 - Profile and project content is written as text. The game does not use unsafe HTML injection APIs.
-- Saved progress has a maximum payload size, strict JSON parsing, known chapter IDs, de-duplication and strict boolean validation.
+- Saved progress has a maximum payload size, strict JSON parsing, a contiguous sequence of known task IDs, bounded star counts and unique known obstacle IDs.
 - GitHub Actions are pinned to full commit SHAs, have read-only repository permissions and do not persist the checkout token.
 - Automated tests cover malformed saves, progression tampering, link validation, CSP requirements, unsafe DOM sinks and dependency pinning.
 - Dependabot checks GitHub Actions dependencies weekly.

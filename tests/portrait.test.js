@@ -102,7 +102,7 @@ test("Portrait layout and gameplay with an image fixture at the uploaded aspect 
     const response = await page.goto(site);
     assert.equal(response.status(), 200);
     assert.equal(page.url(), site);
-    assert.equal(await page.locator('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=3");
+    assert.equal(await page.locator('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=5");
     assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content"), /three\.core\.js/);
     for (const [width, height] of [[1918,828], [1366,640], [844,390], [320,568], [1279,552]]) {
       await page.setViewportSize({ width, height });
@@ -113,24 +113,24 @@ test("Portrait layout and gameplay with an image fixture at the uploaded aspect 
     await enter();
     await page.keyboard.down("w");
     try {
-      await page.locator("#nearbyText").filter({ hasText: "The Beginning" }).waitFor({ timeout: 50000 });
+      await page.locator("#storyPanel").waitFor({ timeout: 50000 });
     } finally {
       await page.keyboard.up("w");
     }
     console.log("W reached", await page.locator("#nearbyText").innerText());
-    await page.keyboard.press("e");
+
     await page.locator("#storyPanel").waitFor();
     await checkPortrait(page, "#storyPanel");
     const title = await page.locator("#panelTitle").innerText();
     assert.match(title, /Every journey begins somewhere/i);
-    console.log("E opened", title);
+    console.log("Opened", title);
     await page.keyboard.press("Escape");
     await page.locator("#storyPanel").waitFor({state: "hidden"});
     await page.keyboard.press("j");
     const journal = page.locator("#journalPanel");
     await journal.waitFor();
     const first = journal.locator(".journal-row").first();
-    assert.equal(await first.locator("strong").innerText(), "DISCOVERED");
+    assert.equal(await first.locator("strong").innerText(), "CLEARED");
     console.log("J opened journal", await first.innerText());
     await page.keyboard.press("j");
     await journal.waitFor({state: "hidden"});
@@ -138,7 +138,7 @@ test("Portrait layout and gameplay with an image fixture at the uploaded aspect 
     await enter();
     await page.locator("#journalButton").click();
     await journal.waitFor();
-    assert.equal(await first.locator("strong").innerText(), "DISCOVERED");
+    assert.equal(await first.locator("strong").innerText(), "CLEARED");
     console.log("Restored after reload", await first.innerText());
     await page.close();
 
@@ -147,7 +147,7 @@ test("Portrait layout and gameplay with an image fixture at the uploaded aspect 
     });
     phone.on("pageerror", e => errors.push(e.message));
     await preview(phone);
-    await phone.goto(site + "?v=3");
+    await phone.goto(site + "?v=5");
     await checkPortrait(phone, "#intro");
     const tap = await startPoint(phone);
     await phone.touchscreen.tap(tap.x, tap.y);
@@ -161,15 +161,15 @@ test("Portrait layout and gameplay with an image fixture at the uploaded aspect 
       touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]
     });
     try {
-      await phone.locator("#nearbyText").filter({ hasText: "The Beginning" }).waitFor({ timeout: 40000 });
+      await phone.locator("#storyPanel").waitFor({ timeout: 40000 });
     } finally {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     }
-    await phone.locator("#interactButton").tap();
+    await phone.waitForTimeout(500);
     await phone.locator("#storyPanel").waitFor();
     await checkPortrait(phone, "#storyPanel");
     assert.equal(await phone.locator("#panelTitle").innerText(), title);
-    console.log("Touch movement and chapter tap passed at 390x844", title);
+    console.log("Touch movement and release passed at 390x844", title);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

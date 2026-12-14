@@ -9,7 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <title>The Pranav Experience — A Journey of Curiosity</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-  <link rel="stylesheet" href="./styles.css?v=3">
+  <link rel="stylesheet" href="./styles.css?v=5">
 </head>
 <body>
   <main id="app">
@@ -23,10 +23,10 @@
       <div class="intro-content">
         <div class="eyebrow"><span class="eyebrow-line"></span> PUNE, INDIA <span class="eyebrow-dot">•</span> A DIGITAL EXPLORATION</div>
         <h1>A journey of<br><em>curiosity,</em> knowledge<br>and creation.</h1>
-        <p class="intro-copy">Every interest begins with a question. Every project begins with an idea. Step inside a world shaped by the things I love to explore, understand and build.</p>
+        <p class="intro-copy">Every interest begins with a question. Every project begins with an idea. Explore my city, complete five challenges and unlock the stories behind my work.</p>
         <div class="intro-actions">
           <button id="startButton" class="button button-primary">Enter the experience <span aria-hidden="true">↗</span></button>
-          <span class="intro-meta">A SHORT EXPLORATION · 3D STORY WORLD</span>
+          <span class="intro-meta">5 LEVELS · 7 STORIES</span>
         </div>
       </div>
       <div class="intro-art" aria-hidden="true">
@@ -52,9 +52,10 @@
       <aside class="quest-card">
         <div class="card-kicker"><span class="live-dot"></span> YOUR JOURNEY</div>
         <div class="quest-title" id="questTitle">A curious beginning</div>
-        <p id="questDescription">Explore the plaza and discover three chapters of this story.</p>
+        <p id="questDescription">Walk through the three gold stars.</p>
         <div class="progress-track"><span id="progressBar"></span></div>
-        <div class="progress-caption"><span id="progressText">0 / 4 CHAPTERS</span><span id="progressPercent">0%</span></div>
+        <div class="progress-caption"><span id="progressText">0 / 5 LEVELS</span><span id="progressPercent">0%</span></div>
+        <button id="guideButton" class="guide-button">Return to level path</button>
       </aside>
 
       <aside id="missionHud" class="mission-hud" hidden>
@@ -62,7 +63,7 @@
         <div class="mission-count" id="missionCount">0 / 20 OBSTACLES CLEARED</div>
         <div class="mission-progress"><span id="missionProgressBar" data-progress="0"></span></div>
         <div id="missionRemaining" class="mission-remaining">20 INNER OBSTACLES REMAIN</div>
-        <p>W A S D move · drag to aim · click or SPACE to tag. Use cover and keep a clear line of sight.</p>
+        <p>Move and drag to look. Tap a visible obstacle or press Space to tag the one in the centre.</p>
       </aside>
       <div class="crosshair" aria-hidden="true"><span></span></div>
       <div id="nearbyHint" class="nearby-hint" aria-live="polite" hidden><span class="keycap">E</span><span id="nearbyText">Explore chapter</span></div>
@@ -73,8 +74,7 @@
         <div><button data-move="left" aria-label="Move left">←</button><button data-move="back" aria-label="Move backward">↓</button><button data-move="right" aria-label="Move right">→</button></div>
       </div>
 
-      <button id="interactButton" class="interact-button" aria-label="Discover the nearby chapter" hidden><span class="keycap">E</span> <span id="interactLabel">DISCOVER CHAPTER</span> <b>↗</b></button>
-      <button id="puzzleButton" class="puzzle-button" aria-label="Open the central archive reflection" hidden>OPEN THE ARCHIVE <span>↗</span></button>
+      <button id="interactButton" class="interact-button" aria-label="Interact with nearby location" hidden><span class="keycap">E</span> <span id="interactLabel">DISCOVER CHAPTER</span> <b>↗</b></button>
       <button id="shootButton" class="shoot-button" aria-label="Tag the targeted inner obstacle" hidden>TAG TARGET</button>
       <button id="missionExitButton" class="mission-exit-button" hidden>RETURN TO PLAZA</button>
 
@@ -100,16 +100,12 @@
       <div class="panel-backdrop" data-close="true"></div>
       <article class="panel-card puzzle-card">
         <button class="panel-close" data-close="true" aria-label="Close puzzle">×</button>
-        <div class="panel-index">THE ARCHIVE · REFLECTION 01</div>
-        <div class="panel-category">A QUESTION OF PRINCIPLE</div>
-        <h2 id="puzzleTitle">What should never be traded for success?</h2>
-        <p class="puzzle-intro">Every path leads somewhere. The principles behind the choices determine whether the destination is worth reaching.</p>
-        <div class="puzzle-options">
-          <button class="puzzle-option" data-answer="recognition"><span>A</span> Recognition and reputation</button>
-          <button class="puzzle-option" data-answer="speed"><span>B</span> Speed and convenience</button>
-          <button class="puzzle-option" data-answer="integrity"><span>C</span> Ethics and empathy</button>
-        </div>
-        <p id="puzzleFeedback" class="puzzle-feedback" aria-live="polite"></p>
+        <div id="taskIndex" class="panel-index"></div>
+        <div id="taskName" class="panel-category"></div>
+        <h2 id="puzzleTitle"></h2>
+        <p id="taskIntro" class="puzzle-intro"></p>
+        <div id="taskOptions" class="puzzle-options"></div>
+        <p id="puzzleFeedback" class="puzzle-feedback" role="status"></p>
       </article>
     </section>
 
@@ -137,6 +133,6 @@
     </div>
     <div id="errorMessage" class="error-message" hidden> The 3D world could not be loaded. Check your internet connection, confirm WebGL is enabled, and refresh the page.</div>
   </main>
-  <script type="module" src="./src/game.js?v=3"></script>
+  <script type="module" src="./src/game.js?v=5.1"></script>
 </body>
 </html>

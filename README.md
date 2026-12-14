@@ -1,18 +1,21 @@
 # The Pranav Experience
 ## A Journey of Curiosity, Knowledge and Creation
 
-An interactive, browser-based 3D story world introducing Pranav Patil through exploration, chapter discoveries, a central values puzzle and a project archive.
+Explore a 3D city, solve five challenges in sequence and unlock seven stories about Pranav Patil.
 
-### First playable build
-- Third-person exploration in a stylised Pune-inspired architectural plaza.
-- Seven story chapters: The Beginning, The Academy, The Curiosity Centre, Research & Innovation, The Heritage Archives, The Principles Archive, and The Future.
-- Keyboard and touch movement, mouse camera orbit, proximity-based interactions and simple collision boundaries.
-- A central Archive monument that becomes interactive after four of the six open chapters are discovered.
-- An ethics and empathy reflection puzzle that unlocks The Future.
-- A project notebook with descriptions, maturity labels and links to the GitHub repositories.
-- An explorer's journal with chapter and puzzle progress.
-- Browser-local progress saving with validation of saved data.
-- Reduced rendering while the intro screen or story panels are open.
+### Level guide
+
+| Level | Task | Stories earned |
+| --- | --- | --- |
+| 01 | Follow the path through three gold stars | The Beginning |
+| 02 | Match three pairs of cards at the Academy | The Academy and The Curiosity Centre |
+| 03 | Put the four prototype steps in order | Research & Innovation and the project notebook |
+| 04 | Solve the Archive reflection at the pool | The Heritage Archives and The Principles Archive |
+| 05 | Tag all 20 inner obstacles in the training ground | My Future Ambitions |
+
+After a task, read the stories and use the button at the bottom to start the next level. The journal reopens earned stories. The path button returns you to the approach to your current task. It never completes a task.
+
+Each browser saves completed levels, collected stars and cleared obstacles under `pranav-experience-levels-v1`. The older free-exploration save is left untouched. The memory and prototype puzzles restart when closed.
 
 ### Run locally
 Node.js 20+ is recommended for the checks. No package installation is required for the game itself.
@@ -21,13 +24,13 @@ Node.js 20+ is recommended for the checks. No package installation is required f
 python -m http.server 8000
 ```
 
-Open http://localhost:8000. The Three.js module is loaded from jsDelivr, and Google Fonts load from Google Fonts, so those enhancements require internet access. The game uses ES modules and must be served over HTTP rather than opened directly as a `file://` URL.
+Open http://localhost:8000. Loading the Three.js modules from jsDelivr requires an internet connection. The game uses ES modules and must be served over HTTP rather than opened directly as a `file://` URL.
 
 ### Controls
 - **WASD / arrow keys:** move
 - **Mouse or touch drag on the 3D view:** rotate camera
 - **E:** interact with a nearby chapter or archive
-- **Journal button:** view discoveries and progress
+- **J / Journal button:** view discoveries and progress
 - **Escape:** close story panels
 - **Touch controls:** use the on-screen directional pad on small screens
 
@@ -39,7 +42,7 @@ npm run check
 This runs JavaScript syntax checks and progression unit tests.
 
 ### Technology
-- Three.js 0.170 (ES module from jsDelivr)
+- Three.js 0.187.0 (ES module from jsDelivr)
 - Vanilla JavaScript, HTML and CSS
 - Node's built-in test runner
 - No backend or build step required
@@ -53,10 +56,6 @@ The repository has a syntax-validation workflow. To publish the static site, ena
 Expected address:
 https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosity-Knowledge-and-Creation/
 
-### Current limitations
-This is an early procedural 3D prototype, not a finished commercial game. It currently uses geometric character and environment models, one reflection puzzle, a single hub environment and no music or voice acting. Three.js 0.187.0 is pinned to jsDelivr; fonts use system defaults. The next meaningful upgrade is bespoke chapter environments, polished character animation, richer quest design, accessible settings and actual browser/device playtesting.
-
-
 ### Security
 See [SECURITY.md](./SECURITY.md) for the browser security policy, trusted-link rules, saved-progress validation and remaining deployment risks. Run `npm run check` to execute syntax, progression and security regression tests.
 
@@ -67,11 +66,6 @@ GitHub Pages does not let this repository configure arbitrary HTTP response head
 
 ### Level 05 — Inner Strength
 The interactive training ground contains 20 roaming, named obstacle figures representing challenges such as fear, lack of confidence and self-doubt. Use WASD to move, drag to aim, and click or press Space to tag targets. Arena cover blocks movement and line-of-sight. Each cleared target is saved locally. Only a validated 20/20 clear unlocks **My Future Ambitions**.
-
-
-### Level 05 progression and runtime
-The Inner Strength gate is locked until the Archive reflection has been solved. Entering the training ground then clears twenty named obstacles; only after all twenty are cleared does Level 05 unlock the My Future Ambitions chapter. The render loop runs only during active gameplay, pauses for story panels and hidden browser tabs, and resumes on return. Training shots are limited to the training arena's raycast distance.
-
 
 ### Startup-performance architecture (v0.5.0)
 - The opening page does not import Three.js or create a WebGL context.
