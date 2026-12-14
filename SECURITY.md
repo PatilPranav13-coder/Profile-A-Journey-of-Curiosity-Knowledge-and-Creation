@@ -10,7 +10,7 @@ Do not commit secrets, API keys, access tokens, credentials, private personal da
 
 ## Implemented controls
 
-- A restrictive Content Security Policy limits scripts to the same origin and the exact pinned Three.js module URL, styles to same-origin CSS, connections to the same origin, and disables objects and frames.
+- A restrictive Content Security Policy limits scripts to the same origin and the two pinned Three.js URLs (`three.module.js` and `three.core.js`), styles to same-origin CSS, connections to the same origin, and disables objects and frames.
 - Three.js is pinned to version 0.187.0 on jsDelivr.
 - Google Fonts have been removed to reduce third-party requests.
 - Project links are checked against an exact GitHub owner and public-repository allowlist. Private repositories are excluded.
