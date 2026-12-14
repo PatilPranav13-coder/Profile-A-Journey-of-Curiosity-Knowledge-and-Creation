@@ -1119,6 +1119,9 @@ function openChapter(id, reward = false) {
 
   const body = $("panelBody");
   body.replaceChildren();
+  if (id === "beginning") {
+    body.appendChild(document.querySelector(".intro-nav .portrait").cloneNode(false));
+  }
   chapter.paragraphs.forEach((paragraph) => {
     const element = document.createElement("p");
     element.textContent = paragraph;
