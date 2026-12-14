@@ -410,3 +410,8 @@ h1{font:500 clamp(40px,min(5vw,10vh),72px)/1.07 var(--display);letter-spacing:-.
 .arcade.charging .mission-crosshair{outline:2px solid #ffcd56;box-shadow:0 0 14px #ff984899}
 .arcade #hitMarker{top:59%;padding:5px 11px;font-size:13px;border-radius:14px;background:#0f132bd4;white-space:nowrap}
 @media(max-height:550px){#pulseWarning{top:36%}}
+
+.side-cue{position:absolute;top:49%;transform:translateY(-50%);width:35px;height:49px;z-index:4;display:grid;place-items:center;border:1px solid #7fecef99;border-radius:0 16px 16px 0;background:#0e2038cc;color:#87f8ff;font:700 29px/1 var(--sans);touch-action:manipulation}
+#turnLeft{left:0;border-left:0}#turnRight{right:0;border-right:0;border-radius:16px 0 0 16px}
+.side-cue.warn{background:#432540ef;color:#ffeaa4;border-color:#ffc465}
+@media(max-height:480px){.side-cue{top:56%;height:38px}}

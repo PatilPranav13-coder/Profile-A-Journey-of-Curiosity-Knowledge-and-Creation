@@ -68,9 +68,21 @@ GitHub Pages does not let this repository configure arbitrary HTTP response head
 
 ### Level 05 — Pulse Arena
 
-Move with WASD, the arrow keys or touch controls. Click or tap a bot to fire a pulse. On desktop you can hold the left button to fire, right-drag to turn, or choose Mouse look to follow the cursor. Escape releases the mouse. In mouse look, use the crosshair and hold the mouse button or Space. On phones, drag to turn, tap a robot or hold Fire for the center of the screen. Recenter restores the starting view.
+Move with WASD, the arrow keys or touch controls. Click or tap a bot to fire a pulse. On desktop you can hold the left button to fire, right-drag to turn, or choose Mouse look to follow the cursor. Escape releases the mouse. In mouse look, use the crosshair and hold the mouse button or Space. On phones, drag to turn, tap a robot or hold Fire for the center of the screen. Blue arrows at the edges point toward off-screen robots. Tap one to turn or use Recenter to restore the starting view.
 
-Sidestep the pink orbs and use cover to protect your five shield points. If you run out of shields, you return to the starting spot and lose up to 150 points. Previous clears are kept. The last two waves have extra armor. Chain hits for more points. The twenty robots represent the named inner obstacles in the profile. Defeating all twenty unlocks the last story.
+Sidestep the pink orbs and use cover to protect your five shield points. If you run out of shields, you return to the starting spot and lose up to 150 points. Previous clears are kept. Watch the gold ring close before a pulse. The robot picks its destination when the ring appears. Move after the cue to dodge. Chain hits for more points. The twenty robots represent the named inner obstacles in the profile. Defeating all twenty unlocks the last story.
+
+| Enemy | Behavior |
+| --- | --- |
+| Scout | Patrols a lane and gives a long warning |
+| Skater | Changes direction after a near miss |
+| Guard | Has an armor ring and reacts when hit |
+| Warden | Appears in wave four with two armor rings and a three-pulse fan |
+
+The later waves anticipate movement, so change direction after a warning. A broken shield costs points but preserves clears. When you return to a partly cleared wave, the remaining opponents keep their roles.
+
+### Surface detail and lighting
+The game generates its own texture maps on demand for the plaza, foliage, explorer and arena. Larger devices use bump mapping. Compact devices share the same color textures with less filtering and no bump pass. The texture cache belongs to the renderer, so unloading a pavilion or removing a bot keeps reusable maps available. Path lamps, plants and the arena skyline use instancing. Night mode lights the windows and lamps.
 
 ### Startup-performance architecture (v0.5.0)
 - The opening page does not import Three.js or create a WebGL context.

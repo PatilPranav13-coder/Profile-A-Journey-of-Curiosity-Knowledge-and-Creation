@@ -1683,6 +1683,14 @@ function bindControls() {
     try {await canvas.requestPointerLock();}
     catch {showToast("HOLD RIGHT MOUSE TO LOOK  ·  LEFT CLICK TO FIRE");}
   });
+  for(const [id,dir] of [["turnLeft",1],["turnRight",-1]]) {
+    $(id).addEventListener("click",()=>{
+      if(!trainingMode || anyPanelOpen())return;
+      yaw+=dir*(innerWidth<650?.45:.78);
+      pitch=.018;
+      updateCamera(0);
+    });
+  }
   $("resetView").addEventListener("click",()=>{ if(trainingMode)faceArena(); });
   $("shootButton").addEventListener("pointerdown",e=>{
     e.preventDefault();

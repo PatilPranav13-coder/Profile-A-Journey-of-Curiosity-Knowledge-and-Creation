@@ -1,6 +1,6 @@
 import { bevel, finish, halo } from "./surfaces.js?v=7";
 import { buildDrone, arenaDetail } from "./drones.js?v=7";
-import { ROLES, makePilot, evade, moveBot, beginCharge, finishCharge, blocked, beat, roleFor } from "./brains.js?v=7";
+import { ROLES, makePilot, evade, moveBot, beginCharge, finishCharge, blocked, beat, roleFor, waveRoster } from "./brains.js?v=7";
 import { chime } from "./challenges.js?v=6";
 
 // The practice mode keeps its own progress. A replay never changes the saved run.
@@ -65,6 +65,25 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
   const flash=addMesh(blaster,new THREE.IcosahedronGeometry(.11,0),gold,[0,0,-.6]);
   flash.visible=false;
   const bots=[], effects=[], bolts=[];
+  const sideCues=[$("turnLeft"),$("turnRight")];
+  const projected=new THREE.Vector3();
+  const cameraSpace=new THREE.Vector3();
+  function updateCues(){
+    let outside=0,danger=0;
+    for (const bot of bots) {
+      cameraSpace.copy(bot.pos).setY(1.42).applyMatrix4(camera.matrixWorldInverse);
+      projected.copy(cameraSpace).applyMatrix4(camera.projectionMatrix);
+      if(cameraSpace.z<0 && Math.abs(projected.x)<1 && Math.abs(projected.y)<1)continue;
+      const bit=cameraSpace.x<0?1:2;
+      outside|=bit;
+      if(bot.pilot.charge>0)danger|=bit;
+    }
+    sideCues.forEach((cue,i)=>{
+      const flag=1<<i;
+      if(cue.hidden===Boolean(outside&flag))cue.hidden=!(outside&flag);
+      cue.classList.toggle("warn",Boolean(danger&flag));
+    });
+  }
   const sparkGeo=new THREE.OctahedronGeometry(1);
   const beamGeo=new THREE.CylinderGeometry(1,1,1,7);
   const axis=new THREE.Vector3(0,1,0), aim=new THREE.Vector3(), muzzle=new THREE.Vector3();
@@ -98,25 +117,14 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
     bolts.length=0;
     for(const b of bots)finishCharge(b.pilot,bots.length,wave);
     previous.copy(player.position);motion.x=motion.z=0;
+    for(const cue of sideCues)cue.hidden=true;
     $("game").classList.remove("charging");
     $("pulseWarning").hidden=true;
   }
   function nextWave(){
     clearAttacks();
     wave=Math.floor(cleared.size/5)+1;
-    const start=(wave-1)*5;
-    // Keep the same roles when reloading a partially cleared wave.
-    obstacles.slice(start,start+5).forEach((info,i)=>{
-      if(!cleared.has(info.id))bot(info,i);
-    });
-    // Older saves could contain clears in arbitrary order.
-    const remaining=obstacles.filter(o=>!cleared.has(o.id));
-    const count=5-cleared.size%5;
-    if(bots.length!==count){
-      for(const b of bots){b.rig.removeFromParent();dispose(b.rig);}
-      bots.length=0;
-      remaining.slice(0,count).forEach(bot);
-    }
+    for(const {info,slot} of waveRoster(obstacles,cleared))bot(info,slot);
     delay=wave===1?1.26:.86;
     stats();
     report(["","SCOUTS  ·  DODGE ON GOLD","SKATERS  ·  WATCH THE DASH","GUARDS  ·  BREAK THE RINGS","WARDEN  ·  TRIPLE PULSE"][wave]);
@@ -249,6 +257,7 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
         delay=beat(wave);
       } else delay=.14;
     }
+    updateCues();
     $("game").classList.toggle("charging",signals>0);
     $("pulseWarning").hidden=signals===0;
     for(let i=bolts.length-1;i>=0;i--){
