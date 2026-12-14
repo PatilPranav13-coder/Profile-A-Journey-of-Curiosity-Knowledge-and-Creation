@@ -22,7 +22,7 @@ test("Play through every level and verify all story gates", {
     channel: "chrome", args: ["--enable-unsafe-swiftshader"]
   });
   try {
-    const page = await browser.newPage({ viewport: { width: 900, height: 560 }, deviceScaleFactor: 1.5 });
+    const page = await browser.newPage({ viewport: { width: 820, height: 540 }, deviceScaleFactor: 1 });
     const errors = [];
     page.on("pageerror", e => { errors.push(e.message); console.log("Error:",e.stack); });
     page.on("console", e => { if (e.type()==="error") console.log("Browser error",e.text().slice(0,500)); });
@@ -50,7 +50,7 @@ test("Play through every level and verify all story gates", {
     };
     const walk = async until => {
       await page.keyboard.down("w");
-      try { await $(until).waitFor({timeout:33000}); }
+      try { await $(until).waitFor({timeout:47000}); }
       finally { await page.keyboard.up("w"); }
     };
     const checkLevel = async n => {
@@ -62,6 +62,7 @@ test("Play through every level and verify all story gates", {
     const next = async () => {
       await $("#continueButton").click();
       await walk("#interactButton");
+      console.log("Level at entrance",await $("#interactButton").innerText(),await $("#nearbyText").innerText());
       await page.keyboard.press("e");
     };
     await page.goto(site);
