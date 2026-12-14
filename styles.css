@@ -242,3 +242,156 @@ h1{font:500 clamp(40px,min(5vw,10vh),72px)/1.07 var(--display);letter-spacing:-.
   height: auto;
   aspect-ratio: 1;
 }
+
+/* A single theme drives the city, menus and chapter reader. */
+:root{--copy:#394e5e;--soft:#e9efe9;--deep:#1b514a;--edge:#bdd2ca;--surface:#faf9f4;--fog:#64746d}
+.intro-nav{gap:15px}
+.intro-nav .nav-note{margin-left:auto}
+.toolbar{display:flex;align-items:center;gap:8px}
+.theme-toggle,.toolbar button{display:grid;place-items:center;border-radius:50%;line-height:1;color:inherit;border:1px solid var(--edge);background:transparent;flex-shrink:0}
+.theme-toggle{font:23px/1 var(--sans)}
+#soundButton{width:55px;border-radius:22px;font:600 11px var(--sans)}
+.theme-toggle:hover,.toolbar button:hover,.turn:hover,.replay:hover{background:var(--soft)}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ink:#edf0f6;--navy:#080f1d;--cream:#132235;--paper:#112033;--copy:#cfdae7;
+  --muted:#a3b5c9;--sage:#a1e0cd;--soft:#1e3648;--deep:#a5f2d6;--edge:#3b5c70;--surface:#172a3f;--fog:#b5c9d8;--gold:#f4ce88;--line:#31475e
+}
+[data-theme="dark"] .intro-screen{background:#0b1524}
+[data-theme="dark"] :is(h1,.game-topbar,.panel-card h2,.panel-body h3,.project-card h3,.controls-note span,.quest-title,.journal-row,.puzzle-option,.icon-button){color:var(--ink)}
+[data-theme="dark"] :is(.intro-copy,.panel-body,.puzzle-intro,.project-card p,.quest-card p,.panel-close,.journal-note,.mission-remaining){color:var(--copy)}
+[data-theme="dark"] :is(h1 em,.puzzle-feedback,.card-kicker,.project-card a,.panel-category,.world-label){color:var(--deep)}
+[data-theme="dark"] :is(.intro-nav,.intro-footer,.panel-divider,.project-card,.puzzle-option,.journal-row){border-color:var(--line)}
+[data-theme="dark"] :is(.intro-meta,.intro-footer,.nav-note,.eyebrow,.panel-index,.panel-footer>span,.project-kind,.progress-caption,.controls-note){color:var(--fog)}
+[data-theme="dark"] :is(.project-status,.project-private){color:var(--gold)}
+[data-theme="dark"] .intro-art{background:radial-gradient(ellipse at 56% 38%,#264974,#132943 50%,#111a32)}
+[data-theme="dark"] .intro-art:after{background:radial-gradient(1px 1px at 27px 17px,#ffffff85 80%,transparent) 0 0/87px 61px,linear-gradient(90deg,#0b152450,transparent)}
+[data-theme="dark"] .art-sun{background:#e3edff;box-shadow:0 0 75px #91c9ff77}
+[data-theme="dark"] .art-building{background:linear-gradient(90deg,#15243e,#235263 55%,#172f49)}
+[data-theme="dark"] .art-pillar{background:linear-gradient(90deg,#50728e,#bfd5f3,#486d8b)}
+[data-theme="dark"] :is(.guide-button,.journal-story,.project-card,.puzzle-option:hover,.controls-note,.quest-card,.game-topbar){background:var(--surface);border-color:var(--line)}
+[data-theme="dark"] .game-topbar{background:#0b1524ee}
+[data-theme="dark"] .quest-card{background:#102238f2}
+[data-theme="dark"] :is(.guide-button,.journal-story){color:var(--deep);border-color:var(--edge)}
+[data-theme="dark"] .button-primary{background:#a7edd9;color:#112638}
+[data-theme="dark"] .progress-track{background:#304d65}
+[data-theme="dark"] .progress-track span{background:#a9ebd7}
+[data-theme="dark"] :is(.journal-story:hover,.guide-button:hover){background:#2c485e}
+[data-theme="dark"] .panel-divider{background:var(--gold)}
+[data-theme="dark"] .panel-backdrop{background:#0308109c}
+@media(max-width:800px){
+  .intro-nav .portrait{margin-left:auto}
+  .intro-nav{gap:9px}
+  .game-brand span+span{display:none}
+  .toolbar{gap:6px}
+  .intro-art{pointer-events:none}
+}
+@media(max-width:380px){.brand{font-size:8px;gap:7px;letter-spacing:.09em}}
+/* The illustrated field guide */
+#storyPanel .panel-card{max-height:92dvh;width:min(710px,100%);padding:clamp(19px,3.6vw,34px)}
+.panel-card h2{font:500 clamp(27px,3.6vw,38px)/1.12 var(--serif);letter-spacing:-.035em;margin:9px 0 16px;color:var(--ink)}
+.panel-category{margin-top:16px;color:var(--deep)}
+.panel-index,.panel-footer>span,.journal-note,.puzzle-intro,.panel-body,.project-card p,.quest-card p{color:var(--copy)}
+#storyPanel .panel-divider{display:none}
+.story-art{overflow:hidden;position:relative;border-radius:12px;margin:0 0 15px}
+.postcard{display:block;width:100%;height:clamp(94px,17vh,146px);object-fit:cover}
+.story-art .portrait{position:absolute;left:5%;top:50%;transform:translateY(-50%);height:83%;width:auto;float:none;margin:0;box-shadow:0 0 0 2px #f7ce84}
+.page-tabs,.page-rail,.journal-story,.turn,.replay{display:flex;align-items:center}
+.page-tabs{gap:6px;overflow:auto;position:relative;scrollbar-width:thin;padding:3px 0 6px}
+.page-tab,.turn,.replay{background:transparent;color:var(--copy);border:1px solid var(--edge);border-radius:20px;padding:8px 13px;font:650 12px var(--sans);white-space:nowrap}
+.page-tab[aria-pressed=true]{background:var(--deep);color:var(--paper);border-color:transparent}
+.page-copy{touch-action:pan-y;min-height:5em}
+.page-copy .entry{font:400 clamp(15px,1.5vw,17px)/1.58 var(--sans);padding:9px 0;margin:0;animation:reveal .24s ease-out}
+@keyframes reveal{from{opacity:.2;transform:translateY(5px)}}
+.page-rail{justify-content:space-between;margin-top:7px}
+.turn{width:40px;height:35px;justify-content:center;font-size:18px}
+.turn:disabled{opacity:.35;cursor:default}
+.page-count{color:var(--fog);font:700 10px var(--sans);letter-spacing:.13em}
+.projects-drawer{margin-top:14px}
+.projects-drawer summary{border-radius:8px;padding:12px;background:var(--soft);font:650 14px var(--sans);cursor:pointer}
+.project-card{border-radius:10px}
+.project-card p{font-size:14px}
+.panel-footer{margin-top:16px}
+.panel-footer .button{flex-shrink:0}
+.journal-story{margin:0;gap:14px;border-radius:8px;background:var(--soft);padding:7px;font-size:13px}
+.journal-story canvas{height:42px;width:90px;border-radius:5px}
+.journal-row{color:var(--copy);align-items:center;gap:8px}
+.journal-row strong{margin-left:auto}
+.replay{font-size:11px;padding:7px 10px}
+@media(max-width:580px){
+  .panel-footer>span{display:none}.panel-footer button{width:100%;justify-content:space-between}
+  .panel-close{top:11px;right:11px}.page-tab{font-size:11px;padding:8px 11px}
+  .panel-category{margin-top:22px}.panel-card h2{font-size:26px}
+  .page-copy .entry{font-size:15px}
+  .journal-row{font-size:10px}.journal-row strong{font-size:8px}
+}
+/* Challenges */
+#taskOptions{margin-top:14px}
+#taskOptions .puzzle-option{border-radius:12px;border-color:var(--edge)}
+#taskOptions.memory-grid .puzzle-option{background:radial-gradient(circle at top right,#455991,#172543 80%);height:clamp(65px,13vh,100px);color:#ffe5ad;letter-spacing:.04em;padding:5px;box-shadow:0 3px 0 #13253b}
+#taskOptions.memory-grid .flipped{animation:flip .24s ease-out;background:#efce86;color:#183247}
+#taskOptions.memory-grid button:disabled{background:#9fe1c9;color:#122f42}
+#taskOptions.memory-grid button:disabled:before{content:none}
+@keyframes flip{from{transform:rotateY(90deg)}}
+.circuit-grid{width:min(260px,67vw,48vh);grid-template-columns:repeat(3,1fr);gap:4px;position:relative;margin-inline:auto}
+.circuit-grid:before,.circuit-grid:after{position:absolute;color:var(--deep);font:800 11px var(--sans)}
+.circuit-grid:before{content:"IN →";right:101%;top:14%;white-space:nowrap}
+.circuit-grid:after{content:"→ OUT";left:101%;bottom:14%;white-space:nowrap}
+#taskOptions.circuit-grid button{position:relative;display:block;aspect-ratio:1;padding:0;min-height:0;background:#172940;color:#8898ba;border:none}
+#taskOptions.circuit-grid .lit{color:#67ffe4;background:#17515d}
+.circuit-grid i,.circuit-grid button:after{background:currentColor;position:absolute;display:none;width:10%;height:51%;left:45%;top:0}
+.circuit-grid button:after{content:"";display:block;top:40%;left:40%;width:20%;height:20%;border-radius:50%}
+.circuit-grid .lit:after{box-shadow:0 0 15px #8efff4}
+.circuit-grid i.south{top:49%}
+.circuit-grid i.east,.circuit-grid i.west{height:10%;width:51%;top:45%;left:49%}
+.circuit-grid i.west{left:0}
+[data-edges~=north] .north,[data-edges~=south] .south,[data-edges~=east] .east,[data-edges~=west] .west{display:block}
+.echo-grid{grid-template-columns:repeat(2,1fr)}
+#taskOptions.echo-grid button:not(.echo-play){background:var(--soft);color:var(--deep);font-size:29px}
+#taskOptions.echo-grid button.ringing{background:#ffc861;color:#142a43;box-shadow:0 0 18px #ffd371bb}
+#taskOptions.echo-grid .echo-play{grid-column:span 2;background:var(--deep);color:var(--paper)}
+#taskOptions.reflection-grid button{text-align:left;justify-content:start}
+#puzzleFeedback{color:var(--deep);font-weight:650;text-align:center}
+@media(max-height:540px){.puzzle-card{padding:16px 36px}.puzzle-card h2{font-size:23px;margin:5px 0}.puzzle-card .panel-category{display:none}.puzzle-intro{margin:0;line-height:1.35;font-size:12px}.memory-grid button{min-height:50px!important}.puzzle-card #taskOptions{margin-top:8px}#puzzleFeedback{margin:6px 0}.circuit-grid{width:min(43vh,190px)}}
+.jump,.arena-reset,#aimMode{color:#fff;background:#19344ad9;border:1px solid #ddfff799;border-radius:24px;position:absolute;bottom:28px;right:4vw;padding:13px 19px;font:700 13px var(--sans);z-index:6;touch-action:none}
+.jump.prompt{background:#ffe191;color:#152841;box-shadow:0 0 25px #ffca6390}
+.arcade .game-topbar{height:54px;background:#0c152aea;color:#eff7ff;border:0}
+.arcade .toolbar button{background:#21324d;color:#eff7ff;border-color:#57708a}
+.arcade .world-label{color:#78f8e9}
+.arcade .mission-hud,#combatBar{position:absolute;top:70px;left:3vw;right:auto;width:156px;background:#111932de;border:1px solid #889fcf75;padding:12px 15px;box-shadow:none;border-radius:12px;pointer-events:none;color:#fff;z-index:4}
+.arcade .mission-kicker{color:#6efce6;font-size:11px}
+.arcade .mission-count{font-size:22px;margin:5px 0}
+.arcade .mission-progress span{background:#6efce6}
+#shield{font:17px var(--sans);color:#ff749b;margin-top:7px;letter-spacing:3px}
+#combatBar{left:auto;right:3vw;width:172px;font:650 11px var(--sans)}
+#combatBar span,#combatBar strong{display:block;margin-bottom:5px}
+#combatBar strong{font-size:18px;color:#ffcc74}
+#combatBar .aim-help,#combatBar .tap-help{font:500 11px/1.42 var(--sans);color:#d0d9ed;margin:8px 0 0}
+#combatBar .tap-help{display:none}
+#aimMode{position:static;font-size:11px;padding:6px 10px;pointer-events:auto}
+#hitMarker{position:absolute;left:50%;top:57%;transform:translateX(-50%);z-index:5;font:800 14px var(--sans);color:#ffe997;text-shadow:0 1px 4px #18122a,0 1px 3px #151429;pointer-events:none;text-align:center}
+.arcade .mission-crosshair{opacity:1;border-radius:50%;outline:1px solid #b6fffd9e;z-index:3}
+.arcade .mission-crosshair span{position:absolute;inset:9px;background:white;box-shadow:0 0 5px #0cf;border-radius:50%}
+.arcade .mission-exit-button,.arcade .arena-reset,.arcade .shoot-button{border-radius:28px;letter-spacing:.08em;font-size:11px;background:#17213bd9;border:1px solid #899bbf;touch-action:none;user-select:none}
+.arcade .shoot-button{right:4vw;bottom:25px;background:#76f4e1;color:#081e35;border-radius:50%;width:74px;height:74px;padding:0;font-size:14px;box-shadow:0 0 0 5px #6fffe835}
+.arcade .shoot-button:active{background:#ffc870}
+.arcade .arena-reset{right:4vw;bottom:116px}
+.arcade .discovery-toast{top:12%;bottom:auto;background:#101c36cf;border-radius:15px;text-align:center;padding:9px 13px;max-width:36vw}
+.arcade.bumped:after{content:"";pointer-events:none;position:absolute;inset:0;box-shadow:inset 0 0 70px #ff226a99}
+.arcade canvas{cursor:crosshair;touch-action:none}
+@media(pointer:coarse),(max-width:800px){
+  #aimMode,#combatBar .aim-help{display:none}
+  #combatBar .tap-help{display:block}
+  .arcade .mission-exit-button{left:14px;bottom:135px;padding:12px}
+}
+@media(max-width:650px),(max-height:500px){
+  .arcade .mission-hud,#combatBar{width:125px;padding:9px 10px;top:63px}
+  .arcade .mission-count,#combatBar strong{font-size:15px}
+  .arcade .mission-kicker,#combatBar span{font-size:9px}
+  #shield{font-size:14px;margin-top:5px}
+  .arcade .discovery-toast{top:25%;max-width:90vw;width:max-content}
+  .arcade .arena-reset{padding:9px 11px;bottom:111px}
+  .arcade .mission-exit-button{padding:9px;font-size:9px;bottom:124px}
+}
+@media(max-height:500px){.arcade .mission-hud,#combatBar{top:57px}#combatBar .tap-help,#combatBar .aim-help{display:none}.arcade .discovery-toast{top:16%;max-width:40vw}.arcade .mission-exit-button{bottom:105px}.jump{bottom:20px}}
+@media(prefers-reduced-motion:reduce){.page-copy .entry,#taskOptions.memory-grid .flipped{animation:none}}

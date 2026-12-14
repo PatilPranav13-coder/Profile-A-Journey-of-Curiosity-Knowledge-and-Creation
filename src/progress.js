@@ -1,17 +1,17 @@
+import {traceCircuit} from "./challenges.js?v=6";
 export const MAX_PROGRESS_PAYLOAD_LENGTH = 8192;
 export const LEVELS = [
   { id: "trail", name: "A curious beginning", location: "beginning", chapters: ["beginning"],
-    instruction: "Walk through all three gold stars on the path to The Beginning." },
+    instruction: "Follow the stars. Press Space or Jump to reach the high one." },
   { id: "memory", name: "The Academy", location: "academy", chapters: ["academy", "curiosity"],
     instruction: "Visit the Academy and match three pairs of study cards." },
   { id: "build", name: "Research & Innovation", location: "research", chapters: ["research"],
-    instruction: "Visit Research & Innovation and put a project together in four steps." },
+    instruction: "Visit Research & Innovation and rotate the tiles to light the lab." },
   { id: "reflection", name: "The Archive", location: "archive", chapters: ["heritage", "values"],
-    instruction: "Visit the central pool and answer the question on its bronze plaque." },
+    instruction: "At the pool, echo the symbols and solve the inscription." },
   { id: "strength", name: "Inner Strength", location: "inner-strength", chapters: ["future"],
-    instruction: "Enter the training ground and tag all twenty inner obstacles." }
+    instruction: "Enter Pulse Arena and clear four waves of robots." }
 ];
-export const BUILD_STEPS = ["Identify a problem", "Sketch a solution", "Build a prototype", "Test the prototype"];
 export const STAR_COUNT = 3;
 
 export const INNER_OBSTACLES = Object.freeze([
@@ -52,7 +52,7 @@ export function advance(completed, task, result) {
   const passed = {
     trail: () => result === STAR_COUNT,
     memory: () => result === 3,
-    build: () => result === BUILD_STEPS.length,
+    build: () => Array.isArray(result) && result.length===9 && traceCircuit(result).solved,
     reflection: () => result === "integrity",
     strength: () => result === INNER_OBSTACLE_IDS.length
   };

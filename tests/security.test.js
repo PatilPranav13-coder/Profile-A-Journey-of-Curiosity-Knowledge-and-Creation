@@ -89,7 +89,10 @@ test("Level 05 HUD and shooting path remain compatible with strict CSP", async (
   assert.match(html, /id="missionHud"/);
   assert.match(html, /id="shootButton"/);
   assert.match(html, /id="missionExitButton"/);
-  assert.match(game, /shotRaycaster\.intersectObjects/);
+  const arena=await readFile(new URL("../src/arcade.js",import.meta.url),"utf8");
+  assert.match(arena,/ray\.intersectObjects/);
+  assert.match(arena,/\.\.\.cover/);
+  assert.match(game,/ray:shotRaycaster/);
   assert.match(game, /trainingCoverMeshes/);
   assert.match(game, /INNER_OBSTACLES\.length/);
   assert.doesNotMatch(game, /\.style\.[A-Za-z_$][\w$]*\s*=/);

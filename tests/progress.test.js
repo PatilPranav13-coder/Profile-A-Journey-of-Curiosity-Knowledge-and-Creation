@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chapters } from "../src/content.js";
 import {
-  LEVELS, INNER_OBSTACLE_IDS, BUILD_STEPS, MAX_PROGRESS_PAYLOAD_LENGTH, advance,
+  LEVELS, INNER_OBSTACLE_IDS, MAX_PROGRESS_PAYLOAD_LENGTH, advance,
   normaliseProgress, parseProgressPayload, canOpenChapter, canEnterTrainingGround
 } from "../src/progress.js";
 
+import {CIRCUIT, rotateTile, traceCircuit} from "../src/challenges.js";
 const tasks = LEVELS.map(l => l.id);
-const solutions = [3, 3, BUILD_STEPS.length, "integrity", INNER_OBSTACLE_IDS.length];
+const solutions = [3, 3, CIRCUIT, "integrity", INNER_OBSTACLE_IDS.length];
 const wrong = [2, 1, 3, "speed", 19];
 
 test("five sequential tasks cover all seven stories exactly once", () => {
@@ -91,4 +92,14 @@ test("a full playthrough ends at five with every chapter available", () => {
   assert.equal(completed,5);
   assert.equal(advance(5,undefined,0),5);
   assert.ok(chapters.every(c => canOpenChapter(c.id,completed)));
+});
+
+test("circuit requires both terminals and all nine connected tiles",()=>{
+  assert.equal(traceCircuit(CIRCUIT).solved,true);
+  for (let i=0;i<9;i++) {
+    const changed=[...CIRCUIT];
+    changed[i]=rotateTile(changed[i]);
+    assert.equal(advance(2,"build",changed),2);
+    assert.equal(rotateTile(rotateTile(rotateTile(changed[i]))),CIRCUIT[i]);
+  }
 });

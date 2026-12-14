@@ -1,7 +1,7 @@
 // The panorama and character details use the same renderer and materials as the plaza.
 export function createSky(THREE, scene) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(155, 40, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
+    side: THREE.BackSide, depthWrite: false, uniforms:{night:{value:0}},
     vertexShader: `
       varying vec3 direction;
       void main() {
@@ -9,12 +9,19 @@ export function createSky(THREE, scene) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
     fragmentShader: `
+      uniform float night;
       varying vec3 direction;
       void main() {
         vec3 ray = normalize(direction);
         vec3 color = mix(vec3(1., .83, .59), vec3(.16, .52, .86), smoothstep(-.07, .37, ray.y));
         float sun = max(0., dot(ray, normalize(vec3(-.45,.22,1.))));
         color += vec3(1., .67, .32) * (pow(sun, 80.) * .55 + smoothstep(.998, .9983, sun) * 1.7);
+        vec2 coords = vec2(atan(ray.z,ray.x),asin(clamp(ray.y,-1.,1.))) * 97.;
+        float seed = fract(sin(dot(floor(coords),vec2(48.04,79.24)))*8731.51);
+        float stars = smoothstep(.975,1.,seed) * (1.-smoothstep(.02,.16,length(fract(coords)-.5)));
+        vec3 twilight = mix(vec3(.08,.13,.28),vec3(.004,.009,.045),smoothstep(-.14,.38,ray.y));
+        twilight += vec3(.65,.87,1.) * (stars+smoothstep(.9983,.9986,sun)+.26*pow(sun,65.));
+        color = mix(color,twilight,night);
         gl_FragColor = vec4(color, 1.);
         #include <colorspace_fragment>
       }`
@@ -37,9 +44,11 @@ export function createSky(THREE, scene) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geometry.setIndex(indices);
-    scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    const ridge=new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
       color: row ? 0x739b8a : 0x95acac, side: THREE.DoubleSide
-    })));
+    }));
+    ridge.name='ridge';ridge.userData.day=ridge.material.color.getHex();
+    scene.add(ridge);
   }
   return sky;
 }

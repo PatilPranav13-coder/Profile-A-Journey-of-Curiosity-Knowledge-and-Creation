@@ -9,7 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <title>The Pranav Experience — A Journey of Curiosity</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="stylesheet" href="./styles.css?v=6">
 </head>
 <body>
   <main id="app">
@@ -19,6 +19,7 @@
         <a class="brand" href="#" aria-label="The Pranav Experience home"><span class="brand-mark">P.</span><span>THE PRANAV EXPERIENCE</span></a>
         <img class="portrait" src="./pranav.jpg" alt="Pranav Patil" width="320" height="320">
         <span class="nav-note">AN INTERACTIVE PERSONAL STORY</span>
+        <button class="theme-toggle icon-button" type="button" aria-label="Switch theme">☾</button>
       </nav>
       <div class="intro-content">
         <div class="eyebrow"><span class="eyebrow-line"></span> PUNE, INDIA <span class="eyebrow-dot">•</span> A DIGITAL EXPLORATION</div>
@@ -46,7 +47,8 @@
       <header class="game-topbar">
         <a class="game-brand" href="#" id="homeButton"><span class="brand-mark">P.</span><span>THE PRANAV EXPERIENCE</span></a>
         <div class="world-label"><span class="live-dot"></span><span id="locationName">THE CITY OF CURIOSITY</span></div>
-        <button class="icon-button" id="journalButton" aria-label="Open journal" title="Journal">☷</button>
+        <div class="toolbar"><button class="icon-button" id="soundButton" aria-label="Game sound" aria-pressed="false">♪ Off</button><button class="theme-toggle icon-button" type="button" aria-label="Switch theme">☾</button>
+        <button class="icon-button" id="journalButton" aria-label="Open journal" title="Journal">☷</button></div>
       </header>
 
       <aside class="quest-card">
@@ -56,15 +58,24 @@
         <div class="progress-track"><span id="progressBar"></span></div>
         <div class="progress-caption"><span id="progressText">0 / 5 LEVELS</span><span id="progressPercent">0%</span></div>
         <button id="guideButton" class="guide-button">Return to level path</button>
+        <button id="quitPractice" class="guide-button" hidden>End practice</button>
       </aside>
 
       <aside id="missionHud" class="mission-hud" hidden>
-        <div class="mission-kicker">LEVEL 05 · INNER STRENGTH</div>
-        <div class="mission-count" id="missionCount">0 / 20 OBSTACLES CLEARED</div>
+        <div class="mission-kicker" id="wave"></div>
+        <div class="mission-count" id="missionCount">0 / 20</div>
         <div class="mission-progress"><span id="missionProgressBar" data-progress="0"></span></div>
-        <div id="missionRemaining" class="mission-remaining">20 INNER OBSTACLES REMAIN</div>
-        <p>Move and drag to look. Tap a visible obstacle or press Space to tag the one in the centre.</p>
+        <div id="shield" aria-label="Shield"></div>
       </aside>
+      <aside id="combatBar" hidden>
+        <strong id="score"></strong><span id="combo"></span>
+        <button id="aimMode" type="button">Mouse look</button>
+        <span class="aim-help">Click to fire · Right drag to look · Esc releases mouse</span>
+        <span class="tap-help">Tap a bot or hold Fire · Drag to look</span>
+      </aside>
+      <span id="hitMarker" hidden></span>
+      <button id="jumpButton" class="jump" type="button" hidden>↑ Jump</button>
+      <button id="resetView" class="arena-reset" type="button" hidden>Recenter</button>
       <div class="crosshair" aria-hidden="true"><span></span></div>
       <div id="nearbyHint" class="nearby-hint" aria-live="polite" hidden><span class="keycap">E</span><span id="nearbyText">Explore chapter</span></div>
       <div class="controls-note"><span>W A S D</span> MOVE <i>·</i> <span>DRAG</span> LOOK <i>·</i> <span>E</span> INTERACT <i>·</i> <span>J</span> JOURNAL</div>
@@ -75,8 +86,8 @@
       </div>
 
       <button id="interactButton" class="interact-button" aria-label="Interact with nearby location" hidden><span class="keycap">E</span> <span id="interactLabel">DISCOVER CHAPTER</span> <b>↗</b></button>
-      <button id="shootButton" class="shoot-button" aria-label="Tag the targeted inner obstacle" hidden>TAG TARGET</button>
-      <button id="missionExitButton" class="mission-exit-button" hidden>RETURN TO PLAZA</button>
+      <button id="shootButton" class="shoot-button" aria-label="Fire pulse blaster" hidden>FIRE</button>
+      <button id="missionExitButton" class="mission-exit-button" hidden>EXIT ARENA</button>
 
       <div class="discovery-toast" id="discoveryToast" role="status" aria-live="polite" hidden></div>
       <div class="screen-vignette" aria-hidden="true"></div>
@@ -133,6 +144,6 @@
     </div>
     <div id="errorMessage" class="error-message" hidden> The 3D world could not be loaded. Check your internet connection, confirm WebGL is enabled, and refresh the page.</div>
   </main>
-  <script type="module" src="./src/game.js?v=5.1"></script>
+  <script type="module" src="./src/game.js?v=6"></script>
 </body>
 </html>
