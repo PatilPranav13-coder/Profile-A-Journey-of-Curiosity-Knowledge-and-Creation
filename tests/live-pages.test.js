@@ -22,7 +22,7 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
     channel: "chrome", args: ["--enable-unsafe-swiftshader"]
   });
   try {
-    const page = await browser.newPage({ viewport: { width: 880, height: 600 } });
+    const page = await browser.newPage({ viewport: { width: 880, height: 600 }, deviceScaleFactor: 1.5 });
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     page.on("requestfailed", req => console.log("Request failed", req.url(), req.failure()));
@@ -30,8 +30,20 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
       if (msg.type() === "error") console.log("Browser error", msg.location().url, msg.text().slice(0, 400));
     });
     page.on("response", res => console.log(res.status(), res.url()));
+    // A locator click may scroll even when the user cannot. Check the actual screen.
+    async function startPoint(target) {
+      const point = await target.locator("#startButton").evaluate(button => {
+        const { left, top, right, bottom, width, height } = button.getBoundingClientRect();
+        const x = left + width / 2, y = top + height / 2;
+        const onScreen = left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
+        return { x, y, bottom, visible: onScreen && button.contains(document.elementFromPoint(x, y)) };
+      });
+      assert.ok(point.visible, JSON.stringify({ viewport: target.viewportSize(), point }));
+      return point;
+    }
     async function enter() {
-      await page.locator("#startButton").click();
+      const point = await startPoint(page);
+      await page.mouse.click(point.x, point.y);
       await page.locator("#game:visible, #errorMessage:visible").first().waitFor();
       assert.equal(await page.locator("#errorMessage").isVisible(), false,
         await page.locator("#errorMessage").textContent());
@@ -58,7 +70,13 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
     const response = await page.goto(site);
     assert.equal(response.status(), 200);
     assert.equal(page.url(), site);
+    assert.equal(await page.locator('link[rel="stylesheet"]').getAttribute("href"), "./styles.css?v=2");
     assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content"), /three\.core\.js/);
+    for (const [width, height] of [[1918,828], [1366,640], [844,390], [320,568], [1279,552]]) {
+      await page.setViewportSize({ width, height });
+      const { bottom } = await startPoint(page);
+      console.log("Start button visible and clickable", width, height, bottom);
+    }
     await enter();
     await page.keyboard.down("w");
     try {
@@ -94,14 +112,31 @@ test("Live GitHub Pages game starts, opens chapter one and restores progress", {
     assert.ok(!icons.some(r => r.url.endsWith("/favicon.ico")));
     assert.deepEqual(missing, []);
     console.log("Live favicon passed with no missing resources");
+    // Load a fresh test save at the Archive checkpoint.
+    await page.evaluate(() => localStorage.setItem("pranav-experience-progress-v2",
+      JSON.stringify({ discovered: ["beginning","academy","curiosity","research"] })));
+    await page.reload();
+    await enter();
+    await page.keyboard.down("s");
+    try {
+      await page.locator("#puzzleButton").waitFor();
+    } finally {
+      await page.keyboard.up("s");
+    }
+    await page.locator("#puzzleButton").click();
+    await page.locator('[data-answer="integrity"]').click();
+    await page.locator("#puzzlePanel").waitFor({state:"hidden"});
+    await page.locator("#interactLabel").filter({hasText:"ENTER TRAINING GROUND"}).waitFor();
+    console.log("Archive solved and world resumed");
     await page.close();
 
     const phone = await browser.newPage({
       viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
     });
     phone.on("pageerror", e => errors.push(e.message));
-    await phone.goto(site);
-    await phone.locator("#startButton").tap();
+    await phone.goto(site + "?v=2");
+    const tap = await startPoint(phone);
+    await phone.touchscreen.tap(tap.x, tap.y);
     await phone.locator("#scene canvas").waitFor();
     const forward = phone.locator('[data-move="forward"]');
     await forward.waitFor();
