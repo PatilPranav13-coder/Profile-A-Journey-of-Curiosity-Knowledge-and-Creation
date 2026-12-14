@@ -2,20 +2,17 @@ let THREE;
 const THREE_MODULE_URL = "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
 import { chapters, projects } from "./content.js";
 import {
-  DISCOVERY_GOAL,
-  INNER_OBSTACLES,
-  parseProgressPayload,
-  getJourneyStatus,
-  canOpenChapter,
-  canEnterTrainingGround
-} from "./progress.js";
+  LEVELS, STAR_COUNT, BUILD_STEPS, INNER_OBSTACLES, advance,
+  parseProgressPayload, normaliseProgress, canOpenChapter, canEnterTrainingGround
+} from "./progress.js?v=4";
+import { createSky, createStars, detailPavilion, dressExplorer } from "./scenery.js";
 import { shouldRunRenderLoop } from "./runtime.js";
 import { getTrustedProjectUrl } from "./security.js";
 import { getNearbyCells, distanceToCellBounds } from "./streaming.js";
 
 const $ = (id) => document.getElementById(id);
-const SAVE_KEY = "pranav-experience-progress-v2";
-const LEGACY_SAVE_KEY = "pranav-experience-progress-v1";
+// Keep the old free-exploration save intact. Visits are not task completions.
+const SAVE_KEY = "pranav-experience-levels-v1";
 const WORLD_RADIUS = 37;
 const INTERACTION_RANGE = 5.5;
 const PLAYER_SPEED = 7;
@@ -42,10 +39,12 @@ let startupStartedAt = 0;
 let loadingTicker = 0;
 let engineLoadMs = 0;
 let worldBuildMs = 0;
-let markerObjects = [], interactive = [], keys = Object.create(null), discovered = new Set();
-let puzzleSolved = false, activeInteractable = null, yaw = 0, pitch = 0.2;
+let markerObjects = [], interactive = [], keys = Object.create(null);
+let completed = 0, stars = 0, starObjects = [], sky;
+let yaw = 0, pitch = 0.2;
+let currentStory = null, rewardMode = false, taskSession = 0;
 let dragging = false, lastPointer = { x: 0, y: 0 }, rafId = 0, toastTimer = 0;
-let started = false, solvingPuzzle = false;
+let started = false;
 let trainingMode = false;
 let clearedObstacles = new Set();
 let roamingObstacles = [];
@@ -66,52 +65,21 @@ function initialiseThreeRuntime(module) {
 }
 
 function readSavedProgress() {
-  const empty = { discovered: new Set(), puzzleSolved: false, clearedObstacles: new Set(), missionComplete: false };
   try {
-    const current = localStorage.getItem(SAVE_KEY);
-    const usingLegacyKey = current === null;
-    const raw = usingLegacyKey ? localStorage.getItem(LEGACY_SAVE_KEY) : current;
-    if (raw === null) return empty;
-
-    const progress = parseProgressPayload(raw);
-    if (!progress) {
-      // Corrupt or oversized state is discarded; local storage is not trusted.
-      try { localStorage.removeItem(usingLegacyKey ? LEGACY_SAVE_KEY : SAVE_KEY); } catch {}
-      return empty;
-    }
-
-    if (usingLegacyKey) {
-      // A migration write failure must not discard already validated session data.
-      try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify({
-          discovered: [...progress.discovered],
-          puzzleSolved: progress.puzzleSolved,
-          clearedObstacles: [...progress.clearedObstacles],
-          version: 3
-        }));
-        localStorage.removeItem(LEGACY_SAVE_KEY);
-      } catch (migrationError) {
-        console.warn("Could not migrate legacy progress; continuing with validated session data.", migrationError);
-      }
-    }
-    return progress;
-  } catch (error) {
-    console.warn("Saved progress is unavailable. Starting a session-only journey.", error);
-    return empty;
+    return parseProgressPayload(localStorage.getItem(SAVE_KEY)) || normaliseProgress(null);
+  } catch {
+    return normaliseProgress(null);
   }
 }
 
 function saveProgress() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      discovered: [...discovered],
-      puzzleSolved,
-      clearedObstacles: [...clearedObstacles],
-      version: 3
+      tasks: LEVELS.slice(0, completed).map(level => level.id),
+      clearedObstacles: [...clearedObstacles], stars
     }));
-  } catch (error) {
-    showToast("Progress is available for this session, but browser storage is unavailable.");
-    console.warn("Could not save game progress.", error);
+  } catch {
+    showToast("Your progress will last for this session.");
   }
 }
 
@@ -177,7 +145,8 @@ function makeLabel(text) {
   const context = canvas.getContext("2d");
   context.fillStyle = "rgba(22,39,51,.9)";
   context.beginPath();
-  context.roundRect(6, 9, 372, 78, 11);
+  if (context.roundRect) context.roundRect(6, 9, 372, 78, 11);
+  else context.rect(6, 9, 372, 78);
   context.fill();
   context.fillStyle = "#e8e6dc";
   context.font = "700 22px sans-serif";
@@ -196,7 +165,7 @@ function makeLabel(text) {
 function createEnvironment() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0xd9e0d7);
-  scene.fog = new THREE.Fog(0xd9e0d7, 48, 112);
+  scene.fog = new THREE.Fog(0xf7e6ca, 36, 105);
 
   camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.1, 180);
   const lowPowerDevice = (navigator.hardwareConcurrency || 4) <= 4 || innerWidth < 700;
@@ -211,7 +180,10 @@ function createEnvironment() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
-  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.enabled = !lowPowerDevice;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  sky = createSky(THREE, scene);
+  starObjects = createStars(THREE, scene, STAR_COUNT);
   $("scene").appendChild(renderer.domElement);
   renderer.domElement.setAttribute("aria-label", "Three-dimensional exploration world. Use W A S D to move and E to interact.");
   renderer.domElement.setAttribute("role", "img");
@@ -219,6 +191,14 @@ function createEnvironment() {
   scene.add(new THREE.HemisphereLight(0xf5f2e7, 0x7c8e7f, 1.85));
   const sun = new THREE.DirectionalLight(0xffe7c4, 2.1);
   sun.position.set(-25, 45, 18);
+  if (!lowPowerDevice) {
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, {left:-34, right:34, top:34, bottom:-34, near:.5, far:120});
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = .035;
+    sun.shadow.bias = -.0004;
+  }
   scene.add(sun);
   const fill = new THREE.DirectionalLight(0xc2d7df, 0.72);
   fill.position.set(30, 20, -30);
@@ -227,7 +207,7 @@ function createEnvironment() {
   const ground = material(0xd4d6c9);
   addMesh(scene, new THREE.PlaneGeometry(220, 220), ground, [0, -0.18, 0], null, [-Math.PI / 2, 0, 0]);
 
-  const floor = material(0xbfc8bc);
+  const floor = material(0x8eaf83);
   addMesh(scene, new THREE.CircleGeometry(39, 96), floor, [0, -0.08, 0], null, [-Math.PI / 2, 0, 0]);
   const plaza = material(0xe2dfd1);
   addMesh(scene, new THREE.CircleGeometry(13.5, 96), plaza, [0, -0.03, 0], null, [-Math.PI / 2, 0, 0]);
@@ -235,17 +215,22 @@ function createEnvironment() {
   const darkStone = material(0xaab4a7);
   const paleStone = material(0xe9e4d6);
   const gold = material(0xb79b6b, 0.48, 0.25);
-  const water = new THREE.MeshStandardMaterial({ color: 0x91b5b3, roughness: 0.2, metalness: 0.35 });
+  const water = new THREE.MeshStandardMaterial({ color: 0x399ba0, roughness: 0.2, metalness: 0.35 });
 
   const ring = new THREE.Mesh(new THREE.TorusGeometry(13.5, 0.13, 8, 100), gold);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.03;
   scene.add(ring);
 
-  for (let i = 0; i < 6; i += 1) {
-    const angle = i * Math.PI / 3;
-    const path = box(scene, Math.sin(angle) * 19, 0.015, Math.cos(angle) * 19, 3.2, 0.08, 21, paleStone);
+  for (const {position:[x,,z]} of chapters) {
+    const angle = Math.atan2(x,z);
+    const path = box(scene, Math.sin(angle)*17.4, .015, Math.cos(angle)*17.4, 3.2, .08, 12, paleStone);
     path.rotation.y = angle;
+    for (const offset of [-1.52,1.52]) {
+      const trim = box(scene,path.position.x+offset*Math.cos(angle), .06,
+        path.position.z-offset*Math.sin(angle), .065,.02,12, gold);
+      trim.rotation.y = angle;
+    }
   }
   for (let radius = 8; radius <= 32; radius += 4) {
     const line = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.025, 4, 120), darkStone);
@@ -257,6 +242,8 @@ function createEnvironment() {
   createArchiveMonument(gold, paleStone, water);
   createTrainingGate(gold, paleStone);
   createPlayer();
+  scene.traverse(obj => { if (obj.isMesh && obj !== sky) obj.receiveShadow = true; });
+  player.traverse(obj => { if (obj.isMesh && !obj.material.transparent) obj.castShadow = true; });
 
   camera.position.set(0, 5.5, 8.5);
   camera.lookAt(0, 1.2, 0);
@@ -476,11 +463,10 @@ function createPavilion(chapter, index, parent = scene) {
   }
 
   box(group, 0, 2.67, 0, 5.05, 0.2, 3.5, accent);
-  const roofGeometry = index === 2 || index === 4
-    ? new THREE.ConeGeometry(3.1, 1.7, 4)
-    : new THREE.ConeGeometry(3.0, 1.05, 4);
-  const roof = addMesh(group, roofGeometry, shadow, [0, 3.35, 0]);
-  roof.rotation.y = Math.PI / 4;
+  detailPavilion(THREE, group, index, {box, cylinder, material, addMesh});
+  group.traverse(obj => {
+    if (obj.isMesh) obj.castShadow = obj.receiveShadow = true;
+  });
 
   const portalMaterial = new THREE.MeshStandardMaterial({
     color: chapter.color,
@@ -497,16 +483,14 @@ function createPavilion(chapter, index, parent = scene) {
   beacon.userData.chapterId = chapter.id;
 
   const label = makeLabel(chapter.name);
-  label.position.set(0, 5.35, 0);
+  label.position.set(0, 6.35, 0);
   group.add(label);
 
-  const light = new THREE.PointLight(chapter.color, chapter.locked && !puzzleSolved ? 0.35 : 0.9, 9, 2);
-  light.position.set(0, 2, 2.6);
-  group.add(light);
+
 
   group.updateMatrixWorld(true);
   const interactionPosition = group.localToWorld(new THREE.Vector3(0, 0, 2.65));
-  const marker = { chapter, group, beacon, portal, light };
+  const marker = { chapter, group, beacon, portal, label };
   const interaction = {
     type: "chapter",
     id: chapter.id,
@@ -537,7 +521,7 @@ function createLandmarkChunk(chunkX, chunkZ, parent) {
     const x = Math.sin(angle) * radius;
     const z = Math.cos(angle) * radius;
     if (inChunk(x, z)) {
-      buildingData.push({ x, z, height, width, rotation: angle * 0.4, palette: i % buildingColors.length });
+      buildingData.push({ x, z, height, width, rotation: angle + Math.PI, palette: i % buildingColors.length });
     }
   }
 
@@ -569,12 +553,14 @@ function createLandmarkChunk(chunkX, chunkZ, parent) {
     buildingData.forEach((item) => {
       for (let y = 1.4; y < item.height - 1; y += 1.55) {
         for (let k = -1; k <= 1; k += 1) {
-          windows.push({ x: item.x + k * 1.05, y, z: item.z + 0.01, rotation: item.rotation });
+          const a = item.rotation, depth = item.width/2 + .025;
+          windows.push({ x: item.x + Math.cos(a)*k + Math.sin(a)*depth, y,
+            z: item.z - Math.sin(a)*k + Math.cos(a)*depth, rotation: a });
         }
       }
     });
     if (windows.length) {
-      const windowMesh = new THREE.InstancedMesh(sharedBoxGeometry, material(0x839d99, 0.4, 0.15), windows.length);
+      const windowMesh = new THREE.InstancedMesh(sharedBoxGeometry, material(0x375c69, 0.4, 0.15), windows.length);
       windows.forEach((item, index) => {
         setInstanceTransform(windowMesh, index, item.x, item.y, item.z, 0.32, 0.46, 0.035, item.rotation);
       });
@@ -590,7 +576,10 @@ function createLandmarkChunk(chunkX, chunkZ, parent) {
     const radius = 16 + (i % 2) * 0.8;
     const x = Math.sin(angle) * radius;
     const z = Math.cos(angle) * radius;
-    if (inChunk(x, z)) treePositions.push({ x, z });
+    if (!inChunk(x,z)) continue;
+    const onPath = chapters.some(({position:[cx,,cz]}) =>
+      Math.hypot(x-cx*radius/25,z-cz*radius/25) < 2.3);
+    if (!onPath) treePositions.push({ x, z });
   }
   if (treePositions.length) {
     hasContent = true;
@@ -598,11 +587,18 @@ function createLandmarkChunk(chunkX, chunkZ, parent) {
       getCylinderGeometry(0.16, 0.22, 1.7, 8), material(0x8b7863), treePositions.length
     );
     const foliageMesh = new THREE.InstancedMesh(
-      new THREE.IcosahedronGeometry(1.1, 1), material(0x8b9c8d), treePositions.length
+      new THREE.IcosahedronGeometry(1.1, 1), material(0xffffff), treePositions.length*3
     );
     treePositions.forEach((item, index) => {
       setInstanceTransform(trunkMesh, index, item.x, 0.85, item.z, 1, 1, 1);
-      setInstanceTransform(foliageMesh, index, item.x, 2.2, item.z, 1.05, 1.2, 1);
+      for (let j=0;j<3;j++) {
+        const k = index*3+j;
+        setInstanceTransform(foliageMesh, k, item.x+(j-1)*.6, j===1 ? 3 : 2,
+          item.z+Math.sin(j*4)*.35, .86, j===1 ? 1.35 : .92, .86, item.x);
+        foliageMesh.setColorAt(k,new THREE.Color([0x347764,0x7aa94e,0x53946a][j]));
+      }
+      foliageMesh.castShadow = true;
+      trunkMesh.castShadow = true;
     });
     trunkMesh.instanceMatrix.needsUpdate = true;
     foliageMesh.instanceMatrix.needsUpdate = true;
@@ -747,15 +743,15 @@ function createPlayer() {
   player.add(playerRig);
   scene.add(player);
 
-  const shirt = material(0x738c7d);
-  const skin = material(0xc99f7d);
+  const shirt = material(0xb32d3a);
+  const skin = material(0xb97d59);
   const pants = material(0x38424b);
   const shoes = material(0x202c34);
 
   const torso = addMesh(playerRig, new THREE.CapsuleGeometry(0.39, 0.64, 4, 8), shirt, [0, 1.25, 0]);
   torso.scale.set(0.85, 1, 0.55);
   addMesh(playerRig, new THREE.SphereGeometry(0.28, 16, 12), skin, [0, 2.02, 0]);
-  addMesh(playerRig, new THREE.CylinderGeometry(0.2, 0.22, 0.18, 12), material(0x304654), [0, 2.25, 0]);
+  dressExplorer(THREE, playerRig, {box, material, addMesh});
 
   leftArm = new THREE.Group();
   rightArm = new THREE.Group();
@@ -763,7 +759,8 @@ function createPlayer() {
   rightArm.position.set(0.39, 1.62, 0);
   playerRig.add(leftArm, rightArm);
   for (const [arm, direction] of [[leftArm, -1], [rightArm, 1]]) {
-    addMesh(arm, new THREE.CylinderGeometry(0.085, 0.11, 0.72, 10), shirt, [0, -0.34, 0], null, [0, 0, direction * -0.1]);
+    addMesh(arm, new THREE.CapsuleGeometry(.106,.18,4,10), shirt, [0,-.13,0]);
+    addMesh(arm, new THREE.CapsuleGeometry(.078,.32,4,10), skin, [direction*.015,-.49,.02]);
     addMesh(arm, new THREE.SphereGeometry(0.105, 10, 8), skin, [0, -0.72, 0]);
   }
 
@@ -774,7 +771,8 @@ function createPlayer() {
   playerRig.add(leftLeg, rightLeg);
   for (const [leg, x] of [[leftLeg, -0.18], [rightLeg, 0.18]]) {
     addMesh(leg, new THREE.CylinderGeometry(0.12, 0.14, 0.65, 10), pants, [0, -0.32, 0]);
-    addMesh(leg, new THREE.BoxGeometry(0.25, 0.12, 0.42), shoes, [0, -0.66, 0.06]);
+    addMesh(leg, new THREE.BoxGeometry(.25,.14,.42), shoes, [0,-.64,.06]);
+    box(leg,0,-.704,.067,.262,.052,.432, material(0xf7e8cd));
   }
 
   const halo = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.018, 6, 40), material(0xd6bb8b));
@@ -828,7 +826,7 @@ function updateMissionHud() {
 
 function enterTrainingGround() {
   if (trainingMode || !started || anyPanelOpen()) return;
-  if (!canEnterTrainingGround(puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length)) {
+  if (!canEnterTrainingGround(completed)) {
     showToast("Complete the Archive reflection before entering Level 05.");
     return;
   }
@@ -891,12 +889,12 @@ function updateRoamingObstacles(delta, time) {
   });
 }
 
-function shootAtCrosshair() {
+function shootAtCrosshair(point = new THREE.Vector2(0, 0)) {
   if (!trainingMode || !started || anyPanelOpen() || shotCooldown > 0) return;
   shotCooldown = 0.22;
   shotRaycaster.near = 0.1;
   shotRaycaster.far = 40;
-  shotRaycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  shotRaycaster.setFromCamera(point, camera);
   const hitMeshes = [...trainingCoverMeshes, ...roamingObstacles.flatMap((npc) => npc.hitMeshes)];
   const hits = shotRaycaster.intersectObjects(hitMeshes, false);
   const origin = camera.position.clone();
@@ -922,25 +920,16 @@ function shootAtCrosshair() {
     return;
   }
   clearedObstacles.add(target.id);
-  scene.remove(target.group);
-  target.group.traverse((part) => {
-    if (part.geometry) part.geometry.dispose();
-    if (part.material) {
-      if (Array.isArray(part.material)) part.material.forEach((item) => item.dispose());
-      else part.material.dispose();
-    }
-  });
+  target.group.removeFromParent();
+  disposeObjectTree(target.group);
   roamingObstacles = roamingObstacles.filter((npc) => npc.id !== target.id);
+  if (clearedObstacles.size === INNER_OBSTACLES.length) {
+    completeTrainingMission();
+    return;
+  }
   saveProgress();
   updateMissionHud();
   showToast("OBSTACLE OVERCOME · " + target.name.toUpperCase());
-  if (clearedObstacles.size === INNER_OBSTACLES.length) {
-    window.setTimeout(() => {
-      if (started && trainingMode && clearedObstacles.size === INNER_OBSTACLES.length) {
-        completeTrainingMission();
-      }
-    }, 850);
-  }
 }
 
 function completeTrainingMission() {
@@ -955,48 +944,95 @@ function completeTrainingMission() {
   pitch = 0.2;
   syncWorldChunks(true);
   updateMissionHud();
-  saveProgress();
-  updateProgress();
-  showToast("20 / 20 OVERCOME · LEVEL 05 UNLOCKED");
-  window.setTimeout(() => {
-    if (started && !anyPanelOpen()) openChapter("future");
-  }, 1100);
+  finishLevel("strength", clearedObstacles.size);
+}
+
+function levelNumber(index) {
+  return String(index + 1).padStart(2, "0");
 }
 
 function updateProgress() {
-  const status = getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length);
-  const percent = Math.round(status.totalDiscovered / status.totalChapters * 100);
-  const visualPercent = Math.min(100, Math.max(0, Math.round(percent / 5) * 5));
-  $("progressBar").setAttribute("data-progress", String(visualPercent));
-  $("progressText").textContent = status.totalDiscovered + " / " + status.totalChapters + " CHAPTERS";
-  $("progressPercent").textContent = percent + "%";
+  const next = LEVELS[completed];
+  $("questTitle").textContent = next ? "Level " + levelNumber(completed) + " · " + next.name : "Journey complete";
+  $("questDescription").textContent = next
+    ? next.instruction + (completed === 0 ? "  " + stars + " / 3 collected." : "")
+    : "All seven stories are yours. Revisit them in the journal.";
+  $("progressBar").setAttribute("data-progress", String(completed * 20));
+  $("progressText").textContent = completed + " / 5 LEVELS";
+  $("progressPercent").textContent = completed * 20 + "%";
+  $("guideButton").textContent = next ? "Return to level path" : "Read all stories";
+  starObjects.forEach((star,i) => { star.visible = completed === 0 && i >= stars; });
+}
 
-  if (status.isComplete) {
-    $("questTitle").textContent = "A journey, still unfolding";
-    $("questDescription").textContent = "You have explored every chapter. The next one belongs to the future.";
-  } else if (puzzleSolved && !status.missionComplete) {
-    $("questTitle").textContent = "Level 05 · Inner Strength";
-    $("questDescription").textContent = "The Archive reflection is complete. Enter the training ground and clear all twenty obstacles to unlock My Future Ambitions.";
-  } else if (status.futureUnlocked && !discovered.has("future")) {
-    $("questTitle").textContent = "LEVEL 05 UNLOCKED · MY FUTURE AMBITIONS";
-    $("questDescription").textContent = "You faced all twenty inner obstacles. Enter My Future Ambitions to explore what you want to build.";
-  } else if (status.futureUnlocked && !status.isComplete) {
-    const remaining = Math.max(0, status.totalChapters - status.totalDiscovered);
-    $("questTitle").textContent = "Keep exploring";
-    $("questDescription").textContent = "The Future is part of the journey, not its end. Discover " + remaining + " remaining chapter(s) to complete the story.";
-  } else if (status.canOpenArchivePuzzle) {
-    $("questTitle").textContent = "Return to the central archive";
-    $("questDescription").textContent = "You have found enough chapters. Visit the monument at the centre and reflect on the principle that guides this journey.";
+// Put the player at the approach, facing the task. The challenge itself is never skipped.
+function approachLevel() {
+  if (trainingMode) return;
+  clearKeys();
+  const goal = LEVELS[completed]?.location;
+  const chapter = chapters.find(c => c.id === goal);
+  if (chapter) {
+    const [x,,z] = chapter.position;
+    player.position.set(x/2,0,z/2);
+    yaw = Math.atan2(x,z);
   } else {
-    $("questTitle").textContent = "A curious beginning";
-    $("questDescription").textContent = "Discover " + DISCOVERY_GOAL + " of the six open chapters to reveal the Archive challenge.";
+    player.position.set(goal === "inner-strength" ? 3.5 : 0,0,goal === "inner-strength" ? 18 : 12.5);
+    yaw = goal ? Math.PI : 0;
+  }
+  player.rotation.y = yaw;
+  pitch = .2;
+  camera.position.set(player.position.x - Math.sin(yaw)*8,4.4,player.position.z - Math.cos(yaw)*8);
+  syncWorldChunks(true);
+  updateProgress();
+}
+
+function finishLevel(task, result) {
+  const next = advance(completed, task, result);
+  if (next === completed) return false;
+  const level = LEVELS[completed];
+  completed = next;
+  taskSession++;
+  $("puzzlePanel").hidden = true;
+  saveProgress();
+  updateProgress();
+  openChapter(level.chapters[0], true);
+  return true;
+}
+
+function collectStar() {
+  const star = starObjects[stars];
+  if (completed !== 0 || !star || trainingMode) return;
+  if (Math.hypot(player.position.x - star.position.x, player.position.z - star.position.z) > 1.25) return;
+  star.visible = false;
+  stars++;
+  if (finishLevel("trail", stars)) return;
+  updateProgress();
+  saveProgress();
+  showToast(stars + " / 3 STARS · KEEP GOING");
+}
+
+function nextStory() {
+  const level = LEVELS.find(l => l.chapters.includes(currentStory));
+  return rewardMode && level?.chapters[level.chapters.indexOf(currentStory) + 1];
+}
+
+function continueStory() {
+  const next = nextStory();
+  if (next) return openChapter(next, true);
+  const guide = rewardMode && completed < LEVELS.length;
+  closePanels();
+  if (guide) {
+    approachLevel();
+    showToast("LEVEL " + levelNumber(completed) + " · WALK FORWARD TO BEGIN");
   }
 }
 
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[character]);
+function shuffled(items) {
+  const cards = [...items];
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  return cards;
 }
 
 function createProjectCards(container) {
@@ -1059,26 +1095,16 @@ function appendList(container, headingText, items) {
   container.append(heading, list);
 }
 
-function openChapter(id) {
-  const chapter = chapters.find((entry) => entry.id === id);
-  if (!chapter || !canOpenChapter(id, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length)) {
-    showToast("This chapter is still sealed. Clear all twenty Inner Strength obstacles to unlock Level 05.");
-    return;
-  }
-
-  const wasDiscovered = discovered.has(id);
-  discovered.add(id);
-  if (!wasDiscovered) {
-    saveProgress();
-    showToast("DISCOVERED · " + chapter.name.toUpperCase());
-  }
-
-  updateProgress();
+function openChapter(id, reward = false) {
+  const chapter = chapters.find(entry => entry.id === id);
+  if (!chapter || !canOpenChapter(id, completed)) return;
   clearKeys();
-
-  $("panelIndex").textContent = id === "future"
-    ? "LEVEL 05 · MY FUTURE AMBITIONS"
-    : "CHAPTER " + chapter.number + " / " + chapters.length;
+  currentStory = id;
+  rewardMode = reward;
+  const index = LEVELS.findIndex(level => level.chapters.includes(id));
+  $("panelIndex").textContent = "LEVEL " + levelNumber(index) + (reward ? " CLEARED" : " · JOURNAL");
+  $("continueButton").textContent = nextStory() ? "Next story →" :
+    (reward && completed < LEVELS.length ? "Start level " + levelNumber(completed) + " →" : "Continue exploring");
   $("panelCategory").textContent = chapter.category;
   $("panelTitle").textContent = chapter.title;
   $("panelFootnote").textContent = chapter.footnote || "A CHAPTER IN AN ONGOING JOURNEY";
@@ -1119,168 +1145,173 @@ function openChapter(id) {
 
   $("panelLinks").replaceChildren();
   $("storyPanel").hidden = false;
+  $("storyPanel").querySelector(".panel-card").scrollTop = 0;
   stopRenderLoop();
   $("storyPanel").querySelector(".panel-close").focus();
 }
 
-function clearPuzzleFeedback() {
-  $("puzzleFeedback").textContent = "";
-  $("puzzlePanel").querySelector(".panel-close").disabled = false;
-  document.querySelectorAll(".puzzle-option").forEach((button) => {
-    button.disabled = false;
-  });
-}
-
-function openPuzzle() {
-  const status = getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length);
-  if (!status.canOpenArchivePuzzle) {
-    showToast("Discover " + DISCOVERY_GOAL + " chapters, then return to the central archive.");
-    return;
-  }
+function openTask() {
+  if (!started || trainingMode || anyPanelOpen() || completed < 1 || completed > 3) return;
+  const task = LEVELS[completed];
+  if (closestInteraction()?.id !== task.location) return;
   clearKeys();
-  clearPuzzleFeedback();
-  $("puzzlePanel").hidden = false;
   stopRenderLoop();
-  $("puzzlePanel").querySelector(".panel-close").focus();
-}
-
-function answerPuzzle(answer) {
-  if (solvingPuzzle || puzzleSolved) return;
-  const feedback = $("puzzleFeedback");
-
-  if (answer !== "integrity") {
-    feedback.textContent = "Look beyond what is gained. Consider what should remain unchanged, whatever the outcome.";
-    return;
+  const session = ++taskSession;
+  const options = $("taskOptions"), hint = $("puzzleFeedback");
+  $("puzzlePanel").hidden = false;
+  $("taskIndex").textContent = "LEVEL " + levelNumber(completed) + " / 05";
+  $("taskName").textContent = task.name;
+  options.replaceChildren();
+  options.classList.toggle("memory-grid", task.id === "memory");
+  hint.textContent = "";
+  const option = (text, action) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "puzzle-option";
+    button.textContent = text;
+    button.addEventListener("click", () => {
+      if (session === taskSession && !button.disabled) action(button);
+    });
+    options.append(button);
+  };
+  if (task.id === "memory") {
+    $("puzzleTitle").textContent = "Find the pairs";
+    $("taskIntro").textContent = "Turn over two cards at a time. Match all three pairs to unlock two stories.";
+    let first = null, pairs = 0, busy = false;
+    const cards = shuffled(["Orbit", "Logic", "Code", "Orbit", "Logic", "Code"]);
+    cards.forEach((word, i) => {
+      const back = "Card " + (i+1);
+      option(back, button => {
+        if (busy || first?.button === button) return;
+        button.textContent = word;
+        button.classList.add("flipped");
+        if (!first) {
+          first = {button, back, word};
+          return;
+        }
+        const previous = first;
+        first = null;
+        if (previous.word === word) {
+          previous.button.disabled = button.disabled = true;
+          pairs++;
+          hint.textContent = pairs + " of 3 pairs matched";
+          finishLevel("memory", pairs);
+        } else {
+          busy = true;
+          hint.textContent = "Try a different pair.";
+          window.setTimeout(() => {
+            if (session !== taskSession) return;
+            previous.button.textContent = previous.back;
+            button.textContent = back;
+            previous.button.classList.remove("flipped");
+            button.classList.remove("flipped");
+            busy = false;
+          }, 720);
+        }
+      });
+    });
+  } else if (task.id === "build") {
+    $("puzzleTitle").textContent = "From problem to prototype";
+    $("taskIntro").textContent = "Choose the four steps in order, from the initial question to the first test.";
+    let step = 0;
+    shuffled(BUILD_STEPS).forEach(label => option(label, button => {
+      if (BUILD_STEPS[step] !== label) {
+        hint.textContent = ["Start with a problem.", "Make a plan before building.", "Create something to test."][step];
+        return;
+      }
+      button.disabled = true;
+      button.textContent = (++step) + ". " + label;
+      hint.textContent = step + " of 4 steps complete";
+      finishLevel("build", step);
+    }));
+  } else {
+    $("puzzleTitle").textContent = "What should never be traded for success?";
+    $("taskIntro").textContent = "Look beyond what is gained. Which principle should guide every project?";
+    for (const [key,label] of [["recognition","Recognition and reputation"],["speed","Speed and convenience"],["integrity","Ethics and empathy"]]) {
+      option(label, () => {
+        if (!finishLevel("reflection", key)) hint.textContent = "Think about the people your choices affect. Try again.";
+      });
+    }
   }
-
-  solvingPuzzle = true;
-  puzzleSolved = true;
-  saveProgress();
-  updateProgress();
-  document.querySelectorAll(".puzzle-option").forEach((button) => {
-    button.disabled = true;
-  });
-  $("puzzlePanel").querySelector(".panel-close").disabled = true;
-  feedback.textContent = "Correct. Principles give achievement its meaning. The Archive reflection is complete; Level 05 still requires all twenty inner obstacles to be cleared.";
-
-  window.setTimeout(() => {
-    solvingPuzzle = false;
-    closePanels();
-    clearPuzzleFeedback();
-    showToast("ARCHIVE REFLECTION COMPLETE · LEVEL 05 REMAINS SEALED");
-  }, 950);
+  options.firstElementChild.focus();
 }
 
 function openJournal() {
+  if (!started || anyPanelOpen()) return;
   clearKeys();
   const content = $("journalContent");
   content.replaceChildren();
-
-  chapters.forEach((chapter) => {
+  LEVELS.forEach((level,i) => {
     const row = document.createElement("div");
     row.className = "journal-row";
     const name = document.createElement("span");
-    name.textContent = chapter.number + " · " + chapter.name;
+    name.textContent = levelNumber(i) + " · " + level.name;
     const state = document.createElement("strong");
-    const missionComplete = clearedObstacles.size === INNER_OBSTACLES.length;
-    state.textContent = discovered.has(chapter.id)
-      ? "DISCOVERED"
-      : (chapter.locked && !missionComplete ? "SEALED" : "UNDISCOVERED");
-    row.append(name, state);
-    content.appendChild(row);
+    state.textContent = i < completed ? "CLEARED" : i > completed ? "LOCKED" : "CURRENT";
+    row.append(name,state);
+    content.append(row);
+    if (i < completed && !trainingMode) {
+      for (const id of level.chapters) {
+        const read = document.createElement("button");
+        read.className = "journal-story";
+        read.textContent = chapters.find(c => c.id === id).name + " →";
+        read.addEventListener("click", () => {
+          $("journalPanel").hidden = true;
+          openChapter(id);
+        });
+        content.append(read);
+      }
+    }
   });
-
-  const status = getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length);
-  const archive = document.createElement("div");
-  archive.className = "journal-row";
-  const archiveName = document.createElement("span");
-  archiveName.textContent = "✦ · The Archive reflection";
-  const archiveState = document.createElement("strong");
-  archiveState.textContent = puzzleSolved ? "SOLVED" : (status.canOpenArchivePuzzle ? "READY" : "LOCKED");
-  archive.append(archiveName, archiveState);
-  content.appendChild(archive);
-
-  const mission = document.createElement("div");
-  mission.className = "journal-row";
-  const missionName = document.createElement("span");
-  missionName.textContent = "LEVEL 05 · Inner Strength";
-  const missionState = document.createElement("strong");
-  missionState.textContent = status.missionComplete
-    ? "COMPLETE · 20 / 20"
-    : "IN PROGRESS · " + clearedObstacles.size + " / 20";
-  mission.append(missionName, missionState);
-  content.appendChild(mission);
-
   const note = document.createElement("p");
   note.className = "journal-note";
-  note.textContent = "Progress is stored in this browser. Clearing site data will reset the local journey.";
-  content.appendChild(note);
-
+  note.textContent = trainingMode ? "Return to the plaza to read unlocked stories." : "Complete each task to read its stories and unlock the next level.";
+  content.append(note);
   $("journalPanel").hidden = false;
   stopRenderLoop();
   $("journalPanel").querySelector(".panel-close").focus();
 }
 
 function closePanels() {
-  if (solvingPuzzle) return;
   const wasOpen = anyPanelOpen();
-  $("storyPanel").hidden = true;
-  $("puzzlePanel").hidden = true;
-  $("journalPanel").hidden = true;
+  taskSession++;
+  rewardMode = false;
+  for (const id of ["storyPanel","puzzlePanel","journalPanel"]) $(id).hidden = true;
   if (wasOpen) clearKeys();
   if (started) {
-    renderer.domElement.focus({ preventScroll: true });
+    renderer.domElement.focus({preventScroll:true});
     startRenderLoop();
   }
 }
 
 function closestInteraction() {
-  let best = null;
-  let bestDistance = INTERACTION_RANGE;
-
+  if (trainingMode) return null;
+  let best = null, nearest = INTERACTION_RANGE;
+  const goal = LEVELS[completed]?.location;
   for (const item of interactive) {
-    if (item.type === "chapter" && !canOpenChapter(item.id, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length)) continue;
-    if (item.type === "archive" && puzzleSolved) continue;
-    if (item.type === "mission" && (trainingMode || clearedObstacles.size === INNER_OBSTACLES.length)) continue;
-
+    const current = item.id === goal && completed > 0;
+    if (!current && !canOpenChapter(item.id, completed)) continue;
     const distance = player.position.distanceTo(item.position);
-    if (distance < bestDistance) {
+    if (distance >= INTERACTION_RANGE) continue;
+    if (current) return item;
+    if (distance < nearest) {
+      nearest = distance;
       best = item;
-      bestDistance = distance;
     }
   }
   return best;
 }
 
 function interact() {
-  if (!started || anyPanelOpen()) return;
-  const item = activeInteractable || closestInteraction();
-
+  if (!started || anyPanelOpen() || trainingMode) return;
+  const item = closestInteraction();
   if (!item) {
-    showToast("Move closer to a chapter entrance or the central archive.");
+    showToast(completed === 0 ? "FOLLOW THE GOLD STARS" : "USE THE LEVEL PATH BUTTON TO FIND YOUR NEXT TASK");
     return;
   }
-  if (item.type === "chapter") {
-    openChapter(item.id);
-    return;
-  }
-  if (item.type === "mission") {
-    if (!canEnterTrainingGround(puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length)) {
-      showToast("Discover four chapters and complete the Archive reflection before entering Level 05.");
-      return;
-    }
-    enterTrainingGround();
-    return;
-  }
-  if (item.type === "archive") {
-    if (!getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length).canOpenArchivePuzzle) {
-      const remaining = Math.max(0, DISCOVERY_GOAL -
-        getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length).nonFinalCount);
-      showToast("The archive is quiet. Discover " + remaining + " more chapter(s), then return.");
-      return;
-    }
-    openPuzzle();
-  }
+  if (item.type === "mission") enterTrainingGround();
+  else if (item.id === LEVELS[completed]?.location) openTask();
+  else openChapter(item.id);
 }
 
 function resolveCollisions(position) {
@@ -1379,8 +1410,8 @@ function resolveCollisions(position) {
 function updatePlayer(delta) {
   const forward = (keys.KeyW || keys.ArrowUp ? 1 : 0) -
     (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const side = (keys.KeyD || keys.ArrowRight ? 1 : 0) -
-    (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const side = (keys.KeyA || keys.ArrowLeft ? 1 : 0) -
+    (keys.KeyD || keys.ArrowRight ? 1 : 0);
 
   moveVector.set(side, 0, forward);
   const moving = moveVector.lengthSq() > 0;
@@ -1417,50 +1448,27 @@ function updatePlayer(delta) {
     playerRig.position.y = THREE.MathUtils.damp(playerRig.position.y, 0, 10, delta);
   }
 
+  collectStar();
   const nearest = closestInteraction();
-  activeInteractable = nearest;
-  const interactButton = $("interactButton");
-  const puzzleButton = $("puzzleButton");
-  interactButton.hidden = !nearest || nearest.type === "archive";
-  puzzleButton.hidden = !nearest || nearest.type !== "archive" ||
-    !getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length).canOpenArchivePuzzle;
-
-  if (trainingMode) {
-    interactButton.hidden = true;
-    puzzleButton.hidden = true;
-    $("nearbyHint").hidden = true;
-    $("locationName").textContent = "LEVEL 05 · INNER STRENGTH";
-    updateMissionHud();
-    return;
-  }
-
-  if (nearest && nearest.type === "mission") {
-    const gateUnlocked = canEnterTrainingGround(puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length);
-    $("interactLabel").textContent = gateUnlocked ? "ENTER TRAINING GROUND" : "LOCKED · ARCHIVE FIRST";
-    $("nearbyText").textContent = gateUnlocked
-      ? "LEVEL 05 · FACE YOUR INNER OBSTACLES"
-      : "SOLVE THE ARCHIVE REFLECTION TO ENTER LEVEL 05";
-    $("locationName").textContent = "THE INNER STRENGTH GATE";
-  } else if (nearest && nearest.type === "chapter") {
-    $("interactLabel").textContent = discovered.has(nearest.id) ? "REVISIT CHAPTER" : "DISCOVER CHAPTER";
-    $("nearbyText").textContent = nearest.chapter.name +
-      (discovered.has(nearest.id) ? " · REVISIT" : " · DISCOVER");
-    $("locationName").textContent = nearest.chapter.name.toUpperCase();
-  } else if (nearest && nearest.type === "archive") {
-    const ready = getJourneyStatus(discovered, puzzleSolved, clearedObstacles.size === INNER_OBSTACLES.length).canOpenArchivePuzzle;
-    $("nearbyText").textContent = ready ? "OPEN THE ARCHIVE REFLECTION" : "THE ARCHIVE · RETURN AFTER EXPLORING";
-    $("locationName").textContent = "THE CENTRAL ARCHIVE";
-  } else {
-    $("locationName").textContent = "THE CITY OF CURIOSITY";
-  }
-
+  const goal = LEVELS[completed]?.location;
+  const current = nearest && nearest.id === goal;
+  $("interactButton").hidden = !nearest;
   $("nearbyHint").hidden = !nearest;
-  markerObjects.forEach((marker) => {
-    const active = nearest?.id === marker.chapter.id;
-    marker.beacon.rotation.y += delta * (active ? 1.9 : 0.55);
-    marker.beacon.scale.setScalar(active ? 1.22 : 1);
-    marker.light.intensity = active ? 1.8 : 0.8;
-  });
+  if (nearest) {
+    $("interactLabel").textContent = current ? (nearest.type === "mission" ? "ENTER TRAINING GROUND" : "START TASK") : "READ AGAIN";
+    $("nearbyText").textContent = current ? LEVELS[completed].name : nearest.chapter.name;
+  }
+  const location = trainingMode ? "INNER STRENGTH" :
+    nearest ? $("nearbyText").textContent : "THE CITY OF CURIOSITY";
+  if ($("locationName").textContent !== location) $("locationName").textContent = location;
+  for (const marker of markerObjects) {
+    const active = goal === marker.chapter.id;
+    const unlocked = canOpenChapter(marker.chapter.id, completed);
+    marker.beacon.visible = active;
+    marker.beacon.rotation.y += delta * 1.9;
+    marker.portal.material.emissiveIntensity = active ? 1.4 : unlocked ? .48 : .03;
+    marker.label.material.opacity = active || unlocked ? 1 : .56;
+  }
 }
 
 function updateCamera(delta) {
@@ -1482,6 +1490,7 @@ function updateCamera(delta) {
     cameraTarget.set(player.position.x, player.position.y + 1.25, player.position.z);
   }
   camera.lookAt(cameraTarget);
+  sky.position.copy(camera.position);
 }
 
 function renderLoopCanRun() {
@@ -1520,7 +1529,13 @@ function animate(now = 0) {
 
   const time = now * 0.001;
   markerObjects.forEach((marker, index) => {
-    marker.beacon.position.y = 3.9 + Math.sin(time * 1.5 + index) * 0.12;
+    marker.beacon.position.y = 5.25 + Math.sin(time * 1.5 + index) * 0.12;
+  });
+  starObjects.forEach((star,i) => {
+    if (!star.visible) return;
+    star.position.y = 1.15 + .13*Math.sin(time*2.6+i);
+    star.rotation.y = .52*Math.sin(time*1.7+i);
+    star.rotation.z = .14*Math.sin(time*1.15+i);
   });
   renderer.render(scene, camera);
 }
@@ -1576,12 +1591,7 @@ async function beginGame() {
       setLoadingStage("Almost ready", "Opening your world…", 94);
       await new Promise(resolve => requestAnimationFrame(resolve));
 
-      player.position.set(0, 0, 12.5);
-      player.rotation.y = 0;
-      syncWorldChunks(true);
-      yaw = 0;
-      pitch = 0.2;
-      camera.position.set(0, 4, 3);
+      approachLevel();
       started = true;
       $("intro").hidden = true;
       $("game").hidden = false;
@@ -1601,15 +1611,7 @@ async function beginGame() {
       };
       console.info("[Pranav Experience] interactive startup:", window.__PRANAV_STARTUP__);
 
-      showToast("WELCOME TO PUNE · YOUR JOURNEY BEGINS");
-      window.setTimeout(() => {
-        if (!started) return;
-        if (clearedObstacles.size === INNER_OBSTACLES.length && !discovered.has("future")) {
-          openChapter("future");
-          return;
-        }
-        showToast("Explore the chapter pavilions. Walk close and press E to discover.");
-      }, 1100);
+      showToast(completed < 5 ? "LEVEL " + levelNumber(completed) + " · " + LEVELS[completed].name.toUpperCase() : "ALL FIVE LEVELS COMPLETE");
     } catch (error) {
       showBootError(error);
     } finally {
@@ -1625,8 +1627,7 @@ async function beginGame() {
 }
 
 function returnHome() {
-  // Do not unmount the world while the final puzzle transition is still resolving.
-  if (solvingPuzzle) return;
+
   started = false;
   stopRenderLoop();
   trainingMode = false;
@@ -1648,11 +1649,11 @@ function returnHome() {
   $("game").hidden = true;
   $("intro").hidden = false;
   $("interactButton").hidden = true;
-  $("puzzleButton").hidden = true;
+  $("nearbyHint").hidden = true;
 }
 
 function setMovementKey(code, down) {
-  if (anyPanelOpen()) return;
+  if (!started || anyPanelOpen()) return;
   keys[code] = down;
 }
 
@@ -1675,7 +1676,7 @@ function bindControls() {
       event.preventDefault();
       interact();
     }
-    if ((event.code === "Space" || event.code === "Enter") && !event.repeat && trainingMode) {
+    if ((event.code === "Space" || event.code === "Enter") && !event.repeat && trainingMode && !anyPanelOpen()) {
       event.preventDefault();
       shootAtCrosshair();
     }
@@ -1709,7 +1710,9 @@ function bindControls() {
   });
   const stopDrag = () => { dragging = false; };
   canvas.addEventListener("pointerup", () => {
-    if (trainingMode && pointerStart && !pointerDragged) shootAtCrosshair();
+    if (trainingMode && pointerStart && !pointerDragged) {
+      shootAtCrosshair(new THREE.Vector2(pointerStart.x/innerWidth*2-1, 1-pointerStart.y/innerHeight*2));
+    }
     pointerStart = null;
     stopDrag();
   });
@@ -1725,19 +1728,19 @@ function bindControls() {
     returnHome();
   });
   $("interactButton").addEventListener("click", interact);
-  $("puzzleButton").addEventListener("click", openPuzzle);
+  $("guideButton").addEventListener("click", () => {
+    if (anyPanelOpen() || trainingMode || !started) return;
+    if (completed === LEVELS.length) openJournal();
+    else approachLevel();
+  });
   $("journalButton").addEventListener("click", openJournal);
-  $("shootButton").addEventListener("click", shootAtCrosshair);
+  $("shootButton").addEventListener("click", () => shootAtCrosshair());
   $("missionExitButton").addEventListener("click", leaveTrainingGround);
-  $("continueButton").addEventListener("click", closePanels);
+  $("continueButton").addEventListener("click", continueStory);
 
   document.querySelectorAll("[data-close]").forEach((element) => {
     element.addEventListener("click", closePanels);
   });
-  document.querySelectorAll(".puzzle-option").forEach((button) => {
-    button.addEventListener("click", () => answerPuzzle(button.dataset.answer));
-  });
-
   document.querySelectorAll("[data-move]").forEach((button) => {
     const code = {
       forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD"
@@ -1778,8 +1781,8 @@ function showBootError(error) {
 
 function boot() {
   const saved = readSavedProgress();
-  discovered = saved.discovered;
-  puzzleSolved = saved.puzzleSolved;
+  completed = saved.completed;
+  stars = saved.stars;
   clearedObstacles = saved.clearedObstacles || new Set();
   trainingMode = false;
 

@@ -1,10 +1,18 @@
-export const CHAPTER_IDS = Object.freeze([
-  "beginning", "academy", "curiosity", "research", "heritage", "values", "future"
-]);
-export const FINAL_CHAPTER_ID = "future";
-export const DISCOVERY_GOAL = 4;
-export const TOTAL_CHAPTERS = CHAPTER_IDS.length;
 export const MAX_PROGRESS_PAYLOAD_LENGTH = 8192;
+export const LEVELS = [
+  { id: "trail", name: "A curious beginning", location: "beginning", chapters: ["beginning"],
+    instruction: "Walk through all three gold stars on the path to The Beginning." },
+  { id: "memory", name: "The Academy", location: "academy", chapters: ["academy", "curiosity"],
+    instruction: "Visit the Academy and match three pairs of study cards." },
+  { id: "build", name: "Research & Innovation", location: "research", chapters: ["research"],
+    instruction: "Visit Research & Innovation and put a project together in four steps." },
+  { id: "reflection", name: "The Archive", location: "archive", chapters: ["heritage", "values"],
+    instruction: "Visit the central pool and answer the question on its bronze plaque." },
+  { id: "strength", name: "Inner Strength", location: "inner-strength", chapters: ["future"],
+    instruction: "Enter the training ground and tag all twenty inner obstacles." }
+];
+export const BUILD_STEPS = ["Identify a problem", "Sketch a solution", "Build a prototype", "Test the prototype"];
+export const STAR_COUNT = 3;
 
 export const INNER_OBSTACLES = Object.freeze([
   { id: "fear", name: "Fear" },
@@ -29,37 +37,38 @@ export const INNER_OBSTACLES = Object.freeze([
   { id: "people-pleasing", name: "People-Pleasing" }
 ]);
 export const INNER_OBSTACLE_IDS = Object.freeze(INNER_OBSTACLES.map((item) => item.id));
-const ALLOWED_CHAPTERS = new Set(CHAPTER_IDS);
-const ALLOWED_OBSTACLES = new Set(INNER_OBSTACLE_IDS);
+
+export function canOpenChapter(id, completed) {
+  return LEVELS.slice(0, completed).some(level => level.chapters.includes(id));
+}
+
+export function canEnterTrainingGround(completed) {
+  return completed === 4;
+}
+
+// Only the current challenge can award its level. Repeating a task never advances twice.
+export function advance(completed, task, result) {
+  if (!LEVELS[completed] || LEVELS[completed].id !== task) return completed;
+  const passed = {
+    trail: () => result === STAR_COUNT,
+    memory: () => result === 3,
+    build: () => result === BUILD_STEPS.length,
+    reflection: () => result === "integrity",
+    strength: () => result === INNER_OBSTACLE_IDS.length
+  };
+  return passed[task]() ? completed + 1 : completed;
+}
 
 export function normaliseProgress(saved) {
-  if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
-    return {
-      discovered: new Set(),
-      puzzleSolved: false,
-      clearedObstacles: new Set(),
-      missionComplete: false
-    };
-  }
-
-  const rawIds = Array.isArray(saved.discovered) ? saved.discovered.slice(0, 32) : [];
-  const discovered = new Set(
-    rawIds.filter((id) => typeof id === "string" && ALLOWED_CHAPTERS.has(id))
-  );
-  const nonFinalCount = [...discovered].filter((id) => id !== FINAL_CHAPTER_ID).length;
-  const puzzleSolved = saved.puzzleSolved === true && nonFinalCount >= DISCOVERY_GOAL;
-  // The training record is meaningful only after the Archive reflection prerequisite.
-  const rawCleared = puzzleSolved && Array.isArray(saved.clearedObstacles)
-    ? saved.clearedObstacles.slice(0, 64)
-    : [];
-  const clearedObstacles = new Set(
-    rawCleared.filter((id) => typeof id === "string" && ALLOWED_OBSTACLES.has(id))
-  );
-  const missionComplete = puzzleSolved === true &&
-    clearedObstacles.size === INNER_OBSTACLE_IDS.length;
-
-  if (!missionComplete) discovered.delete(FINAL_CHAPTER_ID);
-  return { discovered, puzzleSolved, clearedObstacles, missionComplete };
+  const tasks = Array.isArray(saved?.tasks) ? saved.tasks : [];
+  let completed = 0;
+  while (completed < LEVELS.length && tasks[completed] === LEVELS[completed].id) completed++;
+  const targets = completed >= 4 && Array.isArray(saved?.clearedObstacles)
+    ? saved.clearedObstacles.slice(0, 64) : [];
+  const clearedObstacles = new Set(targets.filter(id => INNER_OBSTACLE_IDS.includes(id)));
+  if (completed >= 4) completed = clearedObstacles.size === INNER_OBSTACLE_IDS.length ? 5 : 4;
+  const stars = Number.isInteger(saved?.stars) && saved.stars >= 0 && saved.stars < STAR_COUNT ? saved.stars : 0;
+  return { completed, stars: completed ? STAR_COUNT : stars, clearedObstacles };
 }
 
 export function parseProgressPayload(raw) {
@@ -71,29 +80,4 @@ export function parseProgressPayload(raw) {
   } catch {
     return null;
   }
-}
-
-export function getJourneyStatus(discovered, puzzleSolved, missionComplete = false) {
-  const nonFinalCount = [...discovered].filter((id) => id !== FINAL_CHAPTER_ID).length;
-  const finalChapterUnlocked = puzzleSolved === true && missionComplete === true;
-  return {
-    nonFinalCount,
-    totalDiscovered: discovered.size,
-    requiredDiscoveries: DISCOVERY_GOAL,
-    totalChapters: TOTAL_CHAPTERS,
-    canOpenArchivePuzzle: nonFinalCount >= DISCOVERY_GOAL && puzzleSolved !== true,
-    missionComplete: finalChapterUnlocked,
-    futureUnlocked: finalChapterUnlocked,
-    isComplete: finalChapterUnlocked && discovered.size === TOTAL_CHAPTERS
-  };
-}
-
-export function canOpenChapter(chapterId, puzzleSolved, missionComplete = false) {
-  return ALLOWED_CHAPTERS.has(chapterId) &&
-    (chapterId !== FINAL_CHAPTER_ID ||
-      (puzzleSolved === true && missionComplete === true));
-}
-
-export function canEnterTrainingGround(puzzleSolved, missionComplete = false) {
-  return puzzleSolved === true && missionComplete !== true;
 }
