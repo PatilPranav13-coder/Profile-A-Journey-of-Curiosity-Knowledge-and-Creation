@@ -405,3 +405,8 @@ h1{font:500 clamp(40px,min(5vw,10vh),72px)/1.07 var(--display);letter-spacing:-.
 @media (max-width:810px) and (min-width:651px){
  .arcade .mission-exit-button{bottom:130px}
 }
+
+#pulseWarning{position:absolute;pointer-events:none;z-index:4;left:50%;top:41%;transform:translate(-50%,-50%);color:#ffda81;background:#281638d9;border:1px solid #ffbf54;border-radius:30px;padding:5px 12px;font:800 11px var(--sans);letter-spacing:.12em;white-space:nowrap}
+.arcade.charging .mission-crosshair{outline:2px solid #ffcd56;box-shadow:0 0 14px #ff984899}
+.arcade #hitMarker{top:59%;padding:5px 11px;font-size:13px;border-radius:14px;background:#0f132bd4;white-space:nowrap}
+@media(max-height:550px){#pulseWarning{top:36%}}
