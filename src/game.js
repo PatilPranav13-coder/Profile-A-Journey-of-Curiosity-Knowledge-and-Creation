@@ -1668,6 +1668,12 @@ function bindControls() {
       return;
     }
 
+    if (event.code === "KeyJ" && !event.repeat && started &&
+        !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (!$("journalPanel").hidden) closePanels();
+      else if (!anyPanelOpen()) openJournal();
+      return;
+    }
     if (event.code === "KeyE" && !event.repeat) {
       event.preventDefault();
       interact();

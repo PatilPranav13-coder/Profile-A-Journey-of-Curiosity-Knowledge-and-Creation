@@ -46,7 +46,10 @@ test("HTML uses a restrictive CSP with no inline scripts, styles or import maps"
   assert.match(html, /object-src 'none'/);
   assert.match(html, /frame-src 'none'/);
   assert.match(html, /style-src-attr 'none'/);
-  assert.match(html, /cdn\.jsdelivr\.net\/npm\/three@0\.187\.0\/build\/three\.module\.js/);
+  const build = "https://cdn.jsdelivr.net/npm/three@0.187.0/build/";
+  const scripts = html.match(/script-src\s+([^;]+)/)?.[1].trim().split(/\s+/);
+  // The renderer imports three.core.js before it can start the game.
+  assert.deepEqual(scripts, ["'self'", build + "three.module.js", build + "three.core.js"]);
   assert.doesNotMatch(html, /<script\s+type="importmap"/i);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i);
   assert.doesNotMatch(html, /\sstyle\s*=/i);
