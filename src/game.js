@@ -852,6 +852,8 @@ function updateMissionHud() {
     $("interactButton").hidden=true;
   }
   if (player)player.visible=!trainingMode;
+  // The mountain silhouettes cross the separate arena to the east of the city.
+  scene?.children.forEach(o=>{if(o.name==="ridge")o.visible=!trainingMode;});
 }
 
 function faceArena(){
@@ -1353,14 +1355,12 @@ function updatePlayer(delta) {
       rightLeg.rotation.x = -Math.sin(walkPhase) * 0.48;
       leftArm.rotation.x = -Math.sin(walkPhase) * 0.28;
       rightArm.rotation.x = Math.sin(walkPhase) * 0.28;
-      playerRig.position.y = Math.abs(Math.sin(walkPhase * 2)) * 0.045;
     }
   } else {
     leftLeg.rotation.x = THREE.MathUtils.damp(leftLeg.rotation.x, 0, 12, delta);
     rightLeg.rotation.x = THREE.MathUtils.damp(rightLeg.rotation.x, 0, 12, delta);
     leftArm.rotation.x = THREE.MathUtils.damp(leftArm.rotation.x, 0, 12, delta);
     rightArm.rotation.x = THREE.MathUtils.damp(rightArm.rotation.x, 0, 12, delta);
-    playerRig.position.y = THREE.MathUtils.damp(playerRig.position.y, 0, 10, delta);
   }
 
   if(trainingMode) {playerRig.position.y=0;return;}
@@ -1603,6 +1603,7 @@ function bindControls() {
         else jump();
       }
     }
+    if(event.code==="Space" && event.target.tagName==="BUTTON" && anyPanelOpen())return;
     if (event.code === "Escape") {
       event.preventDefault();
       closePanels();

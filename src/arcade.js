@@ -10,6 +10,11 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
   const white=material(0xe6ebff,.44,.18);
   const visuals=new THREE.Group();
   root.add(visuals);
+  const stageLight=new THREE.HemisphereLight(0xd8efff,0x948bff,1.7);
+  const rimLight=new THREE.DirectionalLight(0xffdbed,1.2);
+  rimLight.position.set(70,11,12);
+  rimLight.target.position.set(70,0,0);
+  visuals.add(stageLight,rimLight,rimLight.target);
   // Pulsing floor markings and the luminous walls of a floating amphitheatre.
   for(let n=0;n<32;n++){
     const side=new THREE.Group(), a=n*Math.PI/16;
@@ -63,7 +68,7 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
   let best=0;
   try {best=Number(localStorage.getItem("pranav-arcade-best")) || 0;} catch {}
   function stats(){
-    const lines=["♥".repeat(shield)+"♡".repeat(5),"WAVE "+wave+" / 4",score+" PTS",chain>1?"×"+chain+" STREAK":"BEST "+best];
+    const lines=["♥".repeat(shield)+"♡".repeat(5-shield),"WAVE "+wave+" / 4",score+" PTS",chain>1?"×"+chain+" STREAK":"BEST "+best];
     for(const [i,id] of ["shield","wave","score","combo"].entries())$(id).textContent=lines[i];
   }
   function bot(info,slot,total) {
@@ -75,7 +80,7 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
     const eyes=glow(wave>2?0xffdb56:0xff587e);
     const armor=material(0xb8c8ff,.4,.36);
     const part=(x,y,z,w,h,d,m)=>box(rig,x,y,z,w,h,d,m);
-    const hull=addMesh(rig,new THREE.CapsuleGeometry(.42,.62,4,8),shell,[0,1.20,0],[1.55,1.10,1.1]);
+    addMesh(rig,new THREE.CapsuleGeometry(.42,.62,4,8),shell,[0,1.20,0],[1.55,1.10,1.1]);
     part(0,1.28,.37,.84,.49,.21,dark);
     part(0,1.3,.49,.5,.18,.05,eyes);
     part(0,1.98,0,1.17,.77,.97,armor);
@@ -90,14 +95,14 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
       part(sign*.6,2.03,0,.115,.32,.48,shell);
     }
     // The hit volume moves with the robot. The name only appears in the HUD on a hit.
-    const hit=part(0,1.34,0,1.85,2.38,1.21,new THREE.MeshBasicMaterial({visible:false}));
+    const hit=part(0,1.34,0,innerWidth<650?2.15:1.85,2.48,1.21,new THREE.MeshBasicMaterial({visible:false}));
     const hp=wave>2?2:1;
     if(hp===2)part(0,2.74,0,1.03,.085,.11,eyes).name="charge";
     const pos=(slot-(total-1)/2);
-    const spacing=Math.min(5,Math.max(2.55,camera.aspect*6.5));
-    const x=70+pos*spacing, z=6-(slot%2)*6-wave*.7;
+    const spacing=Math.min(5,Math.max(2.45,camera.aspect*5.85));
+    const x=70+pos*spacing, z=7-(slot%2)*6-wave*.7;
     rig.position.set(x,0,z);
-    bots.push({rig,hit,info,x,z,hp,phase:slot*1.4,eyes,hull});
+    bots.push({rig,hit,info,x,z,hp,phase:slot*1.4,eyes});
   }
   function nextWave(){
     const remaining=obstacles.filter(item=>!cleared.has(item.id));
@@ -179,8 +184,8 @@ export function createArcade({THREE, root, camera, player, box, material, addMes
     if(chain && time-last>=3){chain=0;stats();}
     const bob=walking&&!reduced?Math.sin(time*11)*.012:0;
     const ratio=Math.min(1,camera.aspect);
-    blaster.scale.setScalar(.87*ratio+.13);
-    blaster.position.set(.27*ratio,-.215+bob,-.66+recoil*.052);
+    blaster.scale.setScalar(.68*ratio+.14);
+    blaster.position.set(.225*ratio,-.215+bob,-.69+recoil*.052);
     blaster.position.applyQuaternion(camera.quaternion).add(camera.position);
     blaster.quaternion.copy(camera.quaternion);
     blaster.rotateY(.18*ratio);

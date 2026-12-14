@@ -34,8 +34,10 @@ test("chapters and static environment cells are created and removed by proximity
   const sync = game.slice(game.indexOf("function syncWorldChunks("), game.indexOf("\nfunction createPlayer("));
   const movement = game.slice(game.indexOf("function updatePlayer("), game.indexOf("\nfunction updateCamera("));
   const enter = game.slice(game.indexOf("function enterTrainingGround("), game.indexOf("\nfunction leaveTrainingGround("));
-  const leave = game.slice(game.indexOf("function leaveTrainingGround("), game.indexOf("\nfunction updateRoamingObstacles("));
-  const complete = game.slice(game.indexOf("function completeTrainingMission("), game.indexOf("\nfunction updateProgress("));
+  const cleanup = game.slice(game.indexOf("function exitArena("),game.indexOf("\nfunction leaveTrainingGround("));
+  const approach = game.slice(game.indexOf("function approachLevel("),game.indexOf("\nfunction finishLevel("));
+  const leave = game.slice(game.indexOf("function leaveTrainingGround("), game.indexOf("\nfunction botCleared("));
+  const complete = game.slice(game.indexOf("function botCleared("), game.indexOf("\nfunction shootAtCrosshair("));
   assert.doesNotMatch(environment, /chapters\.forEach\([\s\S]*createPavilion/);
   assert.doesNotMatch(environment, /createLandmarkChunk\(/);
   assert.match(sync, /PAVILION_LOAD_RADIUS/);
@@ -44,9 +46,11 @@ test("chapters and static environment cells are created and removed by proximity
   assert.match(sync, /unloadWorldChunk\(/);
   assert.match(movement, /syncWorldChunks\(\)/);
   assert.match(enter, /syncWorldChunks\(true\)/);
-  assert.match(leave, /disposeTrainingArena\(\)/);
-  assert.match(leave, /syncWorldChunks\(true\)/);
-  assert.match(complete, /disposeTrainingArena\(\)/);
+  assert.match(cleanup, /disposeTrainingArena\(\)/);
+  assert.match(leave, /exitArena\(\)/);
+  assert.match(leave, /approachLevel\(\)/);
+  assert.match(approach, /syncWorldChunks\(true\)/);
+  assert.match(complete, /exitArena\(\)/);
   assert.match(complete, /syncWorldChunks\(true\)/);
 });
 
