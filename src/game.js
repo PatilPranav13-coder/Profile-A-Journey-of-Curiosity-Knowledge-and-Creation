@@ -1,7 +1,8 @@
 import { configureSurfaces, finish, bevel } from "./surfaces.js?v=7";
 import { promenade, nightGlow, poolDetails } from "./town.js?v=7";
 import { showPages, postcard } from "./album.js?v=6";
-import { mountTask, chime } from "./challenges.js?v=6";
+import { mountTask, chime } from "./challenges.js?v=8";
+import { skyRun } from "./skyway.js?v=8";
 import { createArcade } from "./arcade.js?v=7";
 
 let THREE,animatePool;
@@ -10,8 +11,8 @@ import { chapters, projects } from "./content.js";
 import {
   LEVELS, STAR_COUNT, INNER_OBSTACLES, advance,
   parseProgressPayload, normaliseProgress, canOpenChapter, canEnterTrainingGround
-} from "./progress.js?v=6";
-import { createSky, createStars, detailPavilion, dressExplorer } from "./scenery.js?v=7";
+} from "./progress.js?v=8";
+import { createSky, detailPavilion, dressExplorer } from "./scenery.js?v=7";
 import { shouldRunRenderLoop } from "./runtime.js";
 import { getTrustedProjectUrl } from "./security.js";
 import { getNearbyCells, distanceToCellBounds } from "./streaming.js";
@@ -46,7 +47,7 @@ let loadingTicker = 0;
 let engineLoadMs = 0;
 let worldBuildMs = 0;
 let markerObjects = [], interactive = [], keys = Object.create(null);
-let completed = 0, stars = 0, starObjects = [], sky;
+let completed = 0, stars = 0, sky;
 let yaw = 0, pitch = 0.2;
 let currentStory = null, rewardMode = false, taskSession = 0;
 let dragging = false, lastPointer = { x: 0, y: 0 }, rafId = 0, toastTimer = 0;
@@ -55,7 +56,7 @@ let trainingMode = false;
 let clearedObstacles = new Set();
 let arcade=null,practice=null;
 let firing=false, buttonFiring=false, aimPoint=null, centre;
-let jumpHeight=0, jumpSpeed=0;
+let run=null, releaseTask=null;
 let trainingCoverMeshes = [];
 let trainingCoverBounds = [];
 
@@ -95,6 +96,7 @@ function saveProgress() {
 }
 
 function clearKeys() {
+  run?.pause();
   firing=buttonFiring=dragging=false;
   pointerStart=aimPoint=null;
   keys = Object.create(null);
@@ -251,7 +253,6 @@ function createEnvironment() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   configureSurfaces(renderer,lowPowerDevice);
   sky = createSky(THREE, scene);
-  starObjects = createStars(THREE, scene, STAR_COUNT);
   $("scene").appendChild(renderer.domElement);
   renderer.domElement.setAttribute("aria-label", "Three-dimensional exploration world. Use W A S D to move and E to interact.");
   renderer.domElement.setAttribute("role", "img");
@@ -842,6 +843,7 @@ function onResize() {
 }
 
 function showToast(message) {
+  if(run)return;
   const element = $("discoveryToast");
   element.textContent = message;
   element.hidden = false;
@@ -959,7 +961,6 @@ function levelNumber(index) {
 
 function updateProgress() {
   const next = LEVELS[completed];
-  $("jumpButton").hidden = completed!==0;
   $("quitPractice").hidden=!practice;
   $("game").classList.toggle("practising",Boolean(practice));
   if (environmentReady) {
@@ -968,22 +969,28 @@ function updateProgress() {
   }
   $("questTitle").textContent = next ? "Level " + levelNumber(completed) + " · " + next.name : "Journey complete";
   $("questDescription").textContent = next
-    ? next.instruction + (completed === 0 ? "  " + stars + " / 3 collected." : "")
+    ? next.instruction
     : "All seven stories are yours. Revisit them in the journal.";
   $("progressBar").setAttribute("data-progress", String(completed * 20));
   $("progressText").textContent = completed + " / 5 LEVELS";
   $("progressPercent").textContent = completed * 20 + "%";
   $("guideButton").textContent = next ? "Return to level path" : "Read all stories";
-  starObjects.forEach((star,i) => { star.visible = completed === 0 && i >= stars; });
 }
 
 // Put the player at the approach, facing the task. The challenge itself is never skipped.
 function approachLevel() {
   if (trainingMode) return;
   clearKeys();
-  jumpHeight=jumpSpeed=0; playerRig.position.y=0;
-  $("jumpButton").classList.remove("prompt");
-  $("jumpButton").textContent="↑  Jump";
+  stopRun();
+  if(completed===0){
+    $("game").classList.add("running-course");
+    $("runHud").hidden=false;
+    $("locationName").textContent="01  /  SKYWAY";
+    run=skyRun(THREE,renderer,{player,rig:playerRig,limbs:[leftLeg,rightLeg,leftArm,rightArm]},
+      stars,bankSector,disposeObjectTree);
+    updateProgress();
+    return;
+  }
   $("interactButton").hidden = true;
   $("nearbyHint").hidden = true;
   const goal = LEVELS[completed]?.location;
@@ -1008,8 +1015,7 @@ function finishLevel(task, result) {
   if (next === completed) return false;
   const level = LEVELS[completed];
   completed = next;
-  taskSession++;
-  $("puzzlePanel").hidden = true;
+  releasePuzzle();
   const replay=Boolean(practice);
   if (practice) restorePractice();
   else saveProgress();
@@ -1019,37 +1025,33 @@ function finishLevel(task, result) {
   return true;
 }
 
-function jump(){
-  if(!started||completed!==0||anyPanelOpen()||jumpHeight>.01||jumpSpeed>0)return;
-  jumpSpeed=7.8;
-  chime(245,860,.29);
+function stopRun(){
+  if(!run)return;
+  run.dispose();
+  run=null;
+  scene.add(player);
+  player.position.set(0,0,12.5);
+  player.rotation.y=yaw=0;
+  pitch=.2;
+  $("game").classList.remove("running-course");
+  $("runHud").hidden=true;
 }
 
-function collectStar(delta) {
-  const star=starObjects[stars];
-  if (completed!==0 || !star || trainingMode)return;
-  jumpSpeed-=18*delta;
-  jumpHeight=Math.max(0,jumpHeight+jumpSpeed*delta);
-  if(!jumpHeight)jumpSpeed=0;
-  playerRig.position.y+=jumpHeight;
-  const d=Math.hypot(player.position.x-star.position.x,player.position.z-star.position.z);
-  if (d>1.32)return;
-  if(stars===1 && jumpHeight<.65){
-    if(!jumpHeight && !jumpSpeed){
-      $("jumpButton").classList.add("prompt");
-      $("jumpButton").textContent="↑  Jump for the star";
-    }
-    return;
-  }
-  $("jumpButton").classList.remove("prompt");
-  $("jumpButton").textContent="↑  Jump";
-  star.visible=false;
-  stars++;
-  chime(380+stars*130,920+stars*200,.3);
-  if(finishLevel("trail",stars))return;
-  updateProgress();
-  saveProgress();
-  showToast(stars===1?"1 / 3  ·  JUMP FOR THE HIGH STAR":"2 / 3  ·  ONE TO GO");
+function bankSector(section){
+  stars=section;
+  if(stars===STAR_COUNT){
+    stopRun();
+    syncWorldChunks(true);
+    finishLevel("trail",stars);
+  }else saveProgress();
+}
+
+function releasePuzzle(){
+  taskSession++;
+  releaseTask?.();
+  releaseTask=null;
+  $("game").classList.remove("puzzling");
+  $("puzzlePanel").hidden=true;
 }
 
 function nextStory() {
@@ -1149,10 +1151,11 @@ function openTask() {
   stopRenderLoop();
   const session = ++taskSession;
   $("puzzlePanel").hidden=false;
-  $("puzzlePanel").querySelector(".panel-card").scrollTop=0;
+  $("game").classList.add("puzzling");
+  $("puzzlePanel").scrollTop=0;
   $("taskIndex").textContent="LEVEL "+levelNumber(completed)+" / 05";
   $("taskName").textContent=task.name;
-  mountTask(task,()=>session===taskSession,finishLevel);
+  releaseTask=mountTask(task,()=>session===taskSession,finishLevel,{T:THREE,renderer,dispose:disposeObjectTree});
 }
 
 function openJournal() {
@@ -1202,7 +1205,7 @@ function openJournal() {
 
 function closePanels() {
   const wasOpen = anyPanelOpen();
-  taskSession++;
+  releasePuzzle();
   rewardMode = false;
   for (const id of ["storyPanel","puzzlePanel","journalPanel"]) $(id).hidden = true;
   if (wasOpen) clearKeys();
@@ -1354,10 +1357,6 @@ function updatePlayer(delta) {
     const candidate = player.position.clone();
     candidate.x += dx * PLAYER_SPEED * delta;
     candidate.z += dz * PLAYER_SPEED * delta;
-    if(!completed && stars===1 && !jumpHeight && jumpSpeed<=0 && player.position.z<=18.5 &&
-        candidate.z>17.75 && Math.abs(candidate.x)<1.4 && dz>0) {
-      candidate.z=Math.max(17.75,player.position.z);
-    }
     resolveCollisions(candidate);
 
     const moved = candidate.distanceToSquared(player.position) > 0.000001;
@@ -1380,7 +1379,6 @@ function updatePlayer(delta) {
 
   if(trainingMode) {playerRig.position.y=0;return;}
   playerRig.position.y=moving?Math.abs(Math.sin(performance.now()*.009))*.045:0;
-  collectStar(delta);
   if (anyPanelOpen()) return;
   const nearest = closestInteraction();
   const goal = LEVELS[completed]?.location;
@@ -1455,6 +1453,7 @@ function animate(now = 0) {
   rafId = requestAnimationFrame(animate);
 
   const delta = Math.min(clockStep.getDelta(), 0.085);
+  if(run){run.tick(delta);return;}
   updatePlayer(delta);
   updateCamera(delta);
   if(trainingMode) {
@@ -1466,12 +1465,6 @@ function animate(now = 0) {
   if(!trainingMode)animatePool(time);
   markerObjects.forEach((marker, index) => {
     marker.beacon.position.y = 5.25 + Math.sin(time * 1.5 + index) * 0.12;
-  });
-  starObjects.forEach((star,i) => {
-    if (!star.visible) return;
-    star.position.y = (i===1 ? 2.85 : 1.15) + .13*Math.sin(time*2.6+i);
-    star.rotation.y = .52*Math.sin(time*1.7+i);
-    star.rotation.z = .14*Math.sin(time*1.15+i);
   });
   renderer.render(scene, camera);
 }
@@ -1565,6 +1558,7 @@ async function beginGame() {
 function returnHome() {
 
   started = false;
+  stopRun();
   stopRenderLoop();
   if(trainingMode)exitArena();
   restorePractice();
@@ -1595,6 +1589,16 @@ function setMovementKey(code, down) {
 
 function bindControls() {
   window.addEventListener("keydown", (event) => {
+    if(run && !anyPanelOpen() && !event.altKey && !event.ctrlKey && !event.metaKey){
+      const action={KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",
+        KeyW:"start",ArrowUp:"start",KeyS:"pause",ArrowDown:"pause",Escape:"pause",Space:"jump"}[event.code];
+      if(action){
+        event.preventDefault();
+        if(!event.repeat)run.act(action);
+        return;
+      }
+      if(event.code==="KeyE")return;
+    }
     const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     if (movementKeys.includes(event.code)) {
       event.preventDefault();
@@ -1616,7 +1620,6 @@ function bindControls() {
       event.preventDefault();
       if(!event.repeat) {
         if (trainingMode) { if(event.code==="Space") keys.Space=true; shootAtCrosshair(); }
-        else jump();
       }
     }
     if(event.code==="Space" && event.target.tagName==="BUTTON" && anyPanelOpen())return;
@@ -1633,7 +1636,7 @@ function bindControls() {
   const canvas = renderer.domElement;
   const aimAt = event => new THREE.Vector2(event.clientX/innerWidth*2-1,1-event.clientY/innerHeight*2);
   canvas.addEventListener("pointerdown",event=>{
-    if(!started || anyPanelOpen())return;
+    if(!started || run || anyPanelOpen())return;
     if(document.pointerLockElement===canvas){
       firing=true;
       shootAtCrosshair();
@@ -1703,7 +1706,16 @@ function bindControls() {
     $("shootButton").addEventListener(type,()=>{buttonFiring=false;});
   }
   $("shootButton").addEventListener("click",e=>{if(e.detail===0)shootAtCrosshair();});
-  $("jumpButton").addEventListener("click",jump);
+  document.querySelectorAll("[data-run]").forEach(button=>{
+    const act=()=>{ if(run&&!anyPanelOpen())run.act(button.dataset.run); };
+    button.addEventListener("pointerdown",e=>{
+      if(e.button!==0)return;
+      e.preventDefault();
+      act();
+    });
+    button.addEventListener("click",e=>{ if(e.detail===0)act(); });
+  });
+  $("endRun").addEventListener("click",()=>{restorePractice();closePanels();});
   $("quitPractice").addEventListener("click",()=>{
     if(trainingMode)leaveTrainingGround();
     else {restorePractice();closePanels();}

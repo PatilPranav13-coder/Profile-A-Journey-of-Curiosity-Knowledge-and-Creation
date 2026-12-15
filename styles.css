@@ -415,3 +415,116 @@ h1{font:500 clamp(40px,min(5vw,10vh),72px)/1.07 var(--display);letter-spacing:-.
 #turnLeft{left:0;border-left:0}#turnRight{right:0;border-right:0;border-radius:16px 0 0 16px}
 .side-cue.warn{background:#432540ef;color:#ffeaa4;border-color:#ffc465}
 @media(max-height:480px){.side-cue{top:56%;height:38px}}
+
+
+/* Skyway. The center stays clear for the projected gates. */
+.running-course :is(.quest-card,.crosshair,.touch-controls,.controls-note,#interactButton,#nearbyHint,.discovery-toast,.screen-vignette),
+.running-course:not(.practising) #endRun,#game.puzzling > :not(#scene){display:none!important}
+.running-course .game-topbar{height:54px}
+#runHud{position:absolute;inset:54px 0 0;color:#fff;z-index:3;pointer-events:none;user-select:none;--glass:#0b1432e8;--sun:#ffda72}
+#runHud button,#taskAction,.exit-trial,#taskOptions button{touch-action:manipulation}
+#runHud button{pointer-events:auto;min-height:44px;padding:0 16px;color:white;background:var(--glass);font:700 14px var(--display);border:1px solid #ffffff5c;border-radius:14px;box-shadow:0 5px 0 #0710297a;touch-action:none}
+#runHud button:active{transform:translateY(3px);box-shadow:none}
+.run-data,.run-actions,.run-controls,.run-tips,#runCue{position:absolute;display:flex;gap:10px}
+.run-data,.run-tips,#runCue{background:var(--glass);box-shadow:0 6px 24px #07102922;border:1px solid #c3deff4d}
+.run-data{top:16px;left:3%;border-radius:16px;padding:13px 18px;flex-direction:column;gap:6px;font:bold 11px var(--display);letter-spacing:.1em}
+.run-data strong{display:block;font-size:21px;color:var(--sun);letter-spacing:0}
+#runScore{font-size:10px;color:#96efe7}
+.run-actions{right:3%;top:16px}
+#runHud[data-state="ready"] #runStart,#runHud #runJump.hot{color:#21162b;background:var(--sun);border-color:#fff3b0;box-shadow:0 4px 0 #ce8134,0 0 23px #ffd64785}
+#runPace:before{content:"» ";color:#85fce7}
+#runCue,.run-tips{left:50%;transform:translateX(-50%);text-align:center}
+#runCue{top:16px;padding:12px 21px;font:800 clamp(12px,1.5vw,18px) var(--display);border-radius:30px;color:var(--sun);white-space:nowrap}
+.run-controls{inset:auto 3% max(22px,env(safe-area-inset-bottom)) 3%;align-items:end}
+#runHud .run-controls button{font-size:26px;min-width:64px;min-height:57px}
+#runHud #runJump{margin-left:auto;font-size:17px;min-width:124px;color:#17233a;background:#72f5e3;box-shadow:0 5px 0 #237175}
+#runHud #runJump.hot{background:var(--sun);box-shadow:0 4px 0 #ce8134,0 0 26px #ffdc65}
+.run-tips{bottom:20px;max-width:calc(94% - 308px);width:490px;padding:10px 14px;font-size:14px;flex-direction:column;gap:4px;border-radius:14px}
+.run-tips span{color:#cdd5ff;font-size:12px}
+#runHud[data-state="running"] .run-tips{display:none}
+@media(max-width:790px){
+  .run-actions,.run-data{top:10px;gap:5px}
+  .run-actions{flex-wrap:wrap;max-width:51%;justify-content:end}
+  .run-data{font-size:10px;padding:9px 11px;gap:2px}
+  .run-data strong{font-size:16px}
+  #runHud .run-actions button{font-size:12px;padding:0 9px}
+  #runCue{top:94px}
+  .run-tips{max-width:90%;bottom:105px}
+  .run-tips span{display:none}
+  #runHud .run-controls button{min-width:54px}
+}
+@media(max-height:485px){
+  .running-course .game-topbar{height:40px}
+  #runHud{inset:40px 0 0}
+  .run-actions,.run-data,#runCue{top:7px}
+  .run-data{padding:6px 10px;gap:2px;font-size:9px}
+  .run-data strong{font-size:15px}
+  #runCue{padding:8px 12px;font-size:12px}
+  .run-tips{max-width:calc(94% - 284px);bottom:9px;font-size:12px;padding:6px 9px}
+  .run-tips span{display:none}
+  .run-controls{bottom:12px}
+  #runHud .run-controls button{min-height:43px}
+  #runHud .run-actions button{min-height:36px}
+}
+
+/* Shared controls over three independently illustrated 3D puzzle scenes. */
+#puzzlePanel{--tint:#c1bcff;position:fixed;inset:0;overflow:auto;z-index:11;color:#f4f4ff;background:transparent;
+  padding:32px 5vw;display:grid;align-items:center;overscroll-behavior:contain}
+#puzzlePanel[data-kind="build"]{--tint:#6bf6e5}
+#puzzlePanel[data-kind="reflection"]{--tint:#ffcd80}
+.exit-trial{position:fixed;right:max(12px,2vw);top:max(10px,env(safe-area-inset-top));z-index:2;color:#fff;border-radius:50%;border:1px solid #ffffff42;background:#0c122ad9;width:44px;height:44px;font-size:23px}
+.trial{margin:auto;width:min(100%,1220px);display:grid;grid-template-columns:minmax(235px,36%) minmax(0,1fr);grid-template-rows:auto auto;gap:0 6%;align-items:center}
+.trial header{align-self:end}
+.trial-label,#roundCount{font:750 clamp(10px,1vw,12px)/1.4 var(--display);letter-spacing:.13em;text-transform:uppercase;color:var(--tint)}
+#puzzleTitle{font:650 clamp(40px,5vw,80px)/.99 var(--display);letter-spacing:-.063em;text-wrap:balance;margin:18px 0}
+#taskIntro{font:450 clamp(14px,1.35vw,19px)/1.55 var(--sans);margin:0;color:#dfdfef}
+.trial-state{align-self:start;margin-top:26px;padding-top:22px;border-top:1px solid #ffffff47}
+#taskStats{display:block;font:700 clamp(14px,1.4vw,21px)/1.32 var(--display);margin-top:8px;font-variant-numeric:tabular-nums}
+#puzzleFeedback{font-size:clamp(13px,1.2vw,16px);line-height:1.4;color:#dfdfef;min-height:2.8em;margin:8px 0}
+#taskAction{border-radius:12px;border:0;background:var(--tint);padding:12px 22px;color:#11192c;font-weight:750;box-shadow:0 4px 0 #03081b82}
+#taskAction:disabled{opacity:.54}
+#taskOptions{grid-area:1/2/3/3;display:grid;align-self:center;justify-self:center;width:min(100%,74dvh);gap:clamp(7px,1vw,16px);grid-template-columns:repeat(2,1fr)}
+#taskOptions[data-size="4"]{grid-template-columns:repeat(4,1fr)}
+#taskOptions[data-size="3"]{grid-template-columns:repeat(3,1fr)}
+#taskOptions[data-mode="cards"]{width:min(100%,91dvh)}
+#taskOptions[data-mode="circuit"]{gap:2px;width:min(89%,75dvh);position:relative}
+#taskOptions[data-mode="circuit"]:before,#taskOptions[data-mode="circuit"]:after{position:absolute;font:900 12px var(--display);color:var(--tint);white-space:nowrap}
+#taskOptions[data-mode="circuit"]:before{content:"IN ▸";right:101%;top:calc(50% / var(--n) - 8px)}
+#taskOptions[data-mode="circuit"]:after{content:"▸ OUT";left:101%;bottom:calc(50% / var(--n) - 8px)}
+#taskOptions[data-size="3"]{--n:3}
+#taskOptions[data-size="4"]{--n:4}
+#taskOptions button{appearance:none;position:relative;background:transparent;border:0;color:white;padding:0;aspect-ratio:1;min-width:0;width:100%;border-radius:7%}
+#taskOptions button:disabled{cursor:default}
+#taskOptions button:focus-visible,#taskOptions button:enabled:hover{outline:2px solid var(--tint);outline-offset:1px}
+#taskOptions[data-mode="cards"] button:disabled:after,#taskOptions[data-mode="circuit"] button:disabled:after{position:absolute;right:5%;top:5%;border-radius:50%;width:23%;height:23%;background:#56f6d2;content:"✓";color:#092031;display:grid;place-items:center;font-size:clamp(11px,1.5vw,19px);font-weight:800}
+#taskOptions[data-mode="circuit"] button:disabled:after{background:#ffce77;content:"◆";font-size:clamp(9px,1.2vw,16px)}
+#taskOptions[data-mode="echo"]{width:min(90%,68dvh);gap:clamp(12px,3vw,38px)}
+#taskOptions[data-mode="echo"] button{border-radius:50%;color:#fff;display:flex;align-items:end;justify-content:center;font-size:clamp(11px,1.2vw,17px);padding-bottom:6%;text-shadow:0 1px 4px black;font-weight:700}
+#taskOptions[data-mode="echo"] [data-state="lit"]{outline:4px solid #fff;box-shadow:0 0 38px #fff5b5}
+#taskOptions[data-mode="choice"]{grid-template-columns:1fr;counter-reset:option}
+#taskOptions[data-mode="choice"] button{aspect-ratio:auto;background:#10192be8;border:1px solid #ffcb7a78;font-weight:550;padding:clamp(15px,2.1vw,32px);line-height:1.5;display:flex;align-items:center;gap:5%;text-align:left;border-radius:15px}
+#taskOptions[data-mode="choice"] button:before{counter-increment:option;content:counter(option,upper-alpha);color:var(--tint);font-size:1.2em}
+@media(max-width:760px) and (orientation:portrait),(max-aspect-ratio:4/5){
+  #puzzlePanel{padding:24px 6vw}
+  .trial{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:clamp(15px,3.7dvh,42px);text-align:center}
+  .trial-label{padding:0 34px;font-size:9px}
+  #puzzleTitle{font-size:clamp(26px,7.75vw,52px);line-height:1.08;margin:10px 0}
+  #taskIntro{font-size:clamp(13px,3.4vw,16px);line-height:1.4}
+  #taskOptions{grid-area:2/1/3/2}
+  #taskOptions[data-mode="cards"]{width:min(100%,58dvh)}
+  #taskOptions[data-mode="circuit"]{width:min(80%,44dvh)}
+  #taskOptions[data-mode="echo"]{width:min(90%,43dvh)}
+  .trial-state{margin:0;padding:0;border:0}
+  #taskStats{font-size:16px;margin:3px 0}
+  #puzzleFeedback{margin:4px 0;min-height:2.8em}
+  #taskOptions[data-mode="choice"] button{font-size:14px}
+}
+@media(max-height:600px) and (orientation:landscape){
+  #puzzlePanel{padding:16px 5vw}
+  #taskIntro,#puzzleFeedback{font-size:13px;line-height:1.38}
+  #puzzleTitle{font-size:clamp(25px,5.8dvh,39px);margin:9px 0}
+  .trial-state{margin-top:13px;padding-top:12px}
+  #taskAction{padding:9px 16px;font-size:14px}
+  .trial-label,#roundCount{font-size:9px}
+  #taskOptions[data-mode="choice"] button{padding:11px;font-size:13px}
+}

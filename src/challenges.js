@@ -1,26 +1,7 @@
-// The circuit uses N, E, S, W bit flags. A signal crosses only connected edges.
-export function rotateTile(mask) {
-  return ((mask << 1) | (mask >> 3)) & 15;
-}
+import {BOARDS, PAIRS, ECHO_LENGTHS, rotateTile, traceCircuit, scramble} from "./trials.js?v=8";
+import {bodies,voices} from "./art.js?v=8";
+import {boardView} from "./boards.js?v=8";
 
-export function traceCircuit(tiles) {
-  const powered = new Set();
-  const stack = tiles[0] & 8 ? [0] : [];
-  while (stack.length) {
-    const i = stack.pop();
-    if (powered.has(i)) continue;
-    powered.add(i);
-    for (const [bit, offset, opposite, inside] of [
-      [1, -3, 4, i >= 3], [2, 1, 8, i % 3 !== 2],
-      [4, 3, 1, i < 6], [8, -1, 2, i % 3 !== 0]
-    ]) {
-      if (inside && (tiles[i] & bit) && (tiles[i+offset] & opposite)) stack.push(i + offset);
-    }
-  }
-  return {powered, solved: powered.size === 9 && Boolean(tiles[8] & 2)};
-}
-
-export const CIRCUIT = [10,10,12,6,10,9,3,10,10];
 export function shuffle(items) {
   const copy = [...items];
   for (let i=copy.length-1; i>0; i--) {
@@ -48,163 +29,241 @@ export function chime(note, end = note*1.3, duration = .16, wave = "sine") {
   } catch { /* The puzzles are also playable in silence. */ }
 }
 
-export function mountTask(task, valid, finish) {
-  const byId = id => document.getElementById(id);
-  const options = byId("taskOptions"), hint = byId("puzzleFeedback");
-  const after = (ms,fn) => setTimeout(()=>{ if (valid()) fn(); },ms);
-  function layout(title, intro, name) {
-    byId("puzzleTitle").textContent = title;
-    byId("taskIntro").textContent = intro;
-    options.className = "puzzle-options " + name;
-    options.replaceChildren();
-    hint.textContent = "";
+export function mountTask(task,valid,finish,graphics){
+  const $=id=>document.getElementById(id),panel=$("puzzlePanel");
+  const options=$("taskOptions"),hint=$("puzzleFeedback"),stats=$("taskStats"),action=$("taskAction");
+  const kind=task.id,results=[];
+  panel.dataset.kind=kind;
+  const view=boardView(graphics,kind,panel,options);
+  const pending=new Set();
+  let round=0,act=null;
+  function after(ms,fn){
+    const id=setTimeout(()=>{
+      pending.delete(id);
+      if(valid())fn();
+    },ms);
+    pending.add(id);
   }
-  function choice(label,action) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "puzzle-option";
-    b.textContent = label;
-    b.addEventListener("click",()=>{ if (valid() && !b.disabled) action(b); });
+  function cancel(){
+    for(const id of pending)clearTimeout(id);
+    pending.clear();
+  }
+  function layout(mode,title,copy,total,label,fn){
+    cancel();
+    $("puzzleTitle").textContent=title;
+    $("taskIntro").textContent=copy;
+    $("roundCount").textContent=total?"ROUND 0"+(round+1)+"  /  0"+total:"THE INSCRIPTION";
+    options.dataset.mode=mode;
+    options.dataset.round=String(round+1);
+    options.dataset.phase="ready";
+    options.replaceChildren();
+    options.removeAttribute("data-size");
+    stats.textContent=hint.textContent="";
+    act=fn;
+    action.hidden=!label;action.disabled=false;action.textContent=label||"";
+  }
+  const trigger=()=>{if(valid()&&!action.disabled)act?.();};
+  action.addEventListener("click",trigger);
+  function cell(label,fn){
+    const b=document.createElement("button");
+    b.type="button";b.setAttribute("aria-label",label);
+    b.addEventListener("click",()=>{if(valid())fn();});
     options.append(b);
     return b;
   }
-
-  if (task.id === "memory") {
-    layout("Twin constellations","Find three pairs in as few turns as possible. Each pair has a shape and a name.","memory-grid");
-    const deck = ["☄ Comet","✧ Nova","☾ Moon"];
-    let first, busy = false, turns = 0, pairs = 0;
-    const report = () => { hint.textContent = pairs+" / 3 pairs  ·  "+turns+" turns"; };
-    report();
-    shuffle([...deck,...deck]).forEach((face, i)=>{
-      const back = "✦  " + (i+1);
-      const card = choice(back,b=>{
-        if (busy || first === b) return;
-        b.classList.add("flipped");
-        b.textContent = face;
-        chime(380+deck.indexOf(face)*115);
-        if (!first) {first = b; return;}
-        turns++;
-        const a = first;
-        first = null;
-        if (a.textContent === face) {
-          pairs++;
-          a.disabled = b.disabled = true;
-          chime(640,1100);
-          if (pairs===3) after(380,()=>finish("memory",pairs));
-        } else {
-          busy = true;
-          after(780,()=>{
-            for (const tile of [a,b]) {
-              tile.textContent = tile.dataset.back;
-              tile.classList.remove("flipped");
-            }
-            busy = false;
-          });
-        }
-        report();
-      });
-      card.dataset.back = back;
-    });
-  } else if (task.id === "build") {
-    layout("Light up the lab","Tap a tile to rotate it. Connect IN to OUT through all nine tiles. Follow the lit path from the top left.","circuit-grid");
-    const tiles = CIRCUIT.map((mask,i)=>{
-      const n = Math.floor(Math.random()*4);
-      for(let j=0;j<n;j++) mask=rotateTile(mask);
-      return i===0 ? 5 : mask;
-    });
-    let moves = 0, solved = false;
-    const paint = () => {
-      const state = traceCircuit(tiles);
-      solved = state.solved;
-      tiles.forEach((mask,i)=>{
-        const button = options.children[i];
-        button.classList.toggle("lit",state.powered.has(i));
-        const edges = ["north","east","south","west"].filter((_,j)=>mask & (1<<j));
-        button.setAttribute("aria-label","Tile "+(i+1)+", "+edges.join(" and ")+(state.powered.has(i)?", powered":""));
-        button.dataset.edges = edges.join(" ");
-      });
-      hint.textContent = state.powered.size+" / 9 lit  ·  "+moves+" turns"+(moves>=12 && !solved ? "  ·  Try a zigzag across the rows." : "");
-      if (solved) after(440,()=>finish("build",tiles));
-    };
-    tiles.forEach((_,i)=>{
-      const tile=choice("",()=>{
-        if (solved) return;
-        moves++;
-        tiles[i] = rotateTile(tiles[i]);
-        paint();
-        chime(270+traceCircuit(tiles).powered.size*60);
-      });
-      for (const edge of ["north","east","south","west"]) {
-        const line = document.createElement("i");
-        line.className = edge;
-        tile.append(line);
-      }
-    });
-    paint();
-  } else {
-    layout("Echoes of the Archive","Watch the four symbols light up. Repeat the sequence to open the inscription.","echo-grid");
-    const glyphs = ["◆","☀","☾","✦"], notes=[294,370,440,587];
-    const pattern = [...shuffle([0,1,2,3]).slice(0,3),Math.floor(Math.random()*4)];
-    const pads = [];
-    let listening=false, at=0, round=0;
-    function pulse(i) {
-      chime(notes[i],notes[i],.42);
-      const pad = pads[i];
-      pad.classList.add("ringing");
-      after(370,()=>pad.classList.remove("ringing"));
-    }
-    function play(){
+  function advance(value,total,next){
+    action.disabled=true;
+    options.dataset.phase="won";
+    results.push(value);
+    hint.textContent=round+1===total?"Complete!":"Round clear. Get ready…";
+    chime(530,1210,.43);
+    after(840,()=>{
       round++;
-      const run=round;
-      listening=false;
-      at=0;
-      hint.textContent="Watch…";
-      pattern.forEach((v,i)=>after(350+i*690,()=>{
-        if (run===round) {pulse(v);hint.textContent="Watch  ·  "+(i+1)+" / 4   "+glyphs[v];}
-      }));
-      after(3080,()=>{
-        if (run===round) {listening=true;hint.textContent="Your turn  ·  0 / 4";}
-      });
+      if(round<total)next();
+      else if(kind==="reflection")inscription();
+      else finish(kind,results);
+    });
+  }
+
+  function memory(){
+    const count=PAIRS[round],deck=shuffle(Array.from({length:count*2},(_,i)=>i%count));
+    let first=-1,busy=false,moves=0,found=0,streak=0,scanned=false;
+    const cards=[];
+    const report=()=>{stats.textContent=found+" / "+count+" pairs  ·  "+moves+" turns  ·  "+streak+" streak";};
+    function flip(i,state){
+      const card=cards[i];
+      card.dataset.state=state;
+      card.setAttribute("aria-label","Card "+(i+1)+(state==="down"?"":", "+bodies[deck[i]])+(state==="found"?", matched":""));
+      card.disabled=state==="found";
     }
-    glyphs.forEach((symbol,i)=>{
-      const b=choice(symbol,()=>{
-        if (!listening) return;
-        pulse(i);
-        if (pattern[at]!==i) {
-          hint.textContent="Listen again. The pattern stays the same.";
-          listening=false;
-          after(850,play);
-          return;
-        }
-        hint.textContent="Your turn  ·  "+(++at)+" / 4";
-        if (at===4) {
-          listening=false;
-          round++;
-          after(440,reflection);
-        }
-      });
-      b.setAttribute("aria-label",["Diamond","Sun","Moon","Star"][i]);
-      pads.push(b);
-    });
-    const replay=choice("▶  Play pattern",()=>{
-      replay.textContent="↻  Hear it again";
-      play();
-    });
-    replay.classList.add("echo-play");
-    function reflection() {
-      layout("A choice at the Archive","Your prototype has a flaw. A demo is due today. What do you do?","reflection-grid");
-      shuffle([["speed","Show only the parts that work and keep the flaw quiet."],
-        ["integrity","Explain the flaw, who it affects and how you would fix it."],
-        ["recognition","Let a teammate take the blame to protect the project."]]).forEach(([key,label])=>{
-        choice(label,()=>{
-          if (!finish("reflection",key)) {
-            hint.textContent="How would that choice affect the people trusting your work?";
-            chime(300,120);
-          }
+    function pick(i){
+      if(busy || cards[i].dataset.state!=="down")return;
+      flip(i,"up");chime(330+deck[i]*55);
+      if(first<0){
+        first=i;action.disabled=true;hint.textContent="Find the other "+bodies[deck[i]]+".";return;
+      }
+      const a=first;first=-1;moves++;
+      if(deck[i]===deck[a]){
+        found++;streak++;
+        flip(a,"found");flip(i,"found");report();
+        hint.textContent=streak>1?streak+" in a row!":"Pair found!";
+        chime(530+streak*60,1150,.32);
+        action.disabled=scanned;
+        if(found===count){busy=true;advance(found,PAIRS.length,memory);}
+      }else{
+        streak=0;busy=true;report();hint.textContent="Different skies. Remember both positions.";
+        after(950,()=>{
+          flip(a,"down");flip(i,"down");busy=false;action.disabled=scanned;
+          hint.textContent="Choose another pair.";
+        });
+      }
+    }
+    layout("cards",round?"Deep space":"Orbit match",
+      "Flip two cards to find a pair. Chain matches without a miss. One scan reveals the whole deck for two seconds.",
+      PAIRS.length,"✧  Scan deck",()=>{
+        if(busy||scanned||first!==-1)return;
+        busy=scanned=action.disabled=true;action.textContent="Scan used";
+        cards.forEach((c,i)=>{if(!c.disabled)flip(i,"up");});
+        chime(390,990,.6);hint.textContent="Memorize the sky…";
+        after(2100,()=>{
+          cards.forEach((c,i)=>{if(!c.disabled)flip(i,"down");});
+          busy=false;hint.textContent="Find the pairs.";
         });
       });
-      options.firstElementChild.focus();
-    }
+    options.dataset.size=round?"4":"3";
+    deck.forEach((_,i)=>{cards.push(cell("",()=>pick(i)));flip(i,"down");});
+    report();hint.textContent="Pick any two cards.";
+    view.build(deck);cards[0].focus({preventScroll:true});
   }
-  options.firstElementChild.focus({preventScroll:true});
+
+  function circuit(){
+    const board=BOARDS[round],tiles=scramble(board),pieces=[];
+    let moves=0,helped=false,won=false;
+    const turnsToGoal=i=>{
+      let mask=tiles[i],count=0;
+      while(mask!==board.target[i] && count<4){mask=rotateTile(mask);count++;}
+      return count;
+    };
+    const par=tiles.reduce((sum,_,i)=>sum+turnsToGoal(i),0);
+    function refresh(){
+      const path=traceCircuit(tiles);
+      pieces.forEach((b,i)=>{
+        const powered=path.powered.has(i);
+        const ports=["north","east","south","west"].filter((_,d)=>tiles[i]&(1<<d));
+        b.dataset.state=powered?"lit":"off";
+        b.dataset.mask=String(tiles[i]);
+        b.setAttribute("aria-label","Tile "+(i+1)+", "+ports.join(" and ")+(powered?", powered":"")+(b.disabled?", locked":""));
+      });
+      stats.textContent=path.powered.size+" / "+tiles.length+" lit  ·  "+moves+" turns  ·  Par "+par;
+      hint.textContent=path.powered.size?path.open+" open contacts. Connect every track.":"Rotate the first tile to take power from IN.";
+      if(path.solved){
+        won=true;advance(tiles.slice(),BOARDS.length,circuit);
+        if(moves<=par&&!helped)hint.textContent="Perfect circuit! No wasted turns.";
+      }
+    }
+    function rotate(i,n=1){
+      if(won||board.fixed.includes(i))return;
+      const b=pieces[i];
+      for(let k=0;k<n;k++)tiles[i]=rotateTile(tiles[i]);
+      b.dataset.turns=String(Number(b.dataset.turns)+n);
+      moves+=n;chime(256,530,.12,"triangle");refresh();
+    }
+    layout("circuit",round?"Split current":"Power grid",
+      (round?"Two gold contacts are locked. ":"")+"Turn tiles clockwise to light every track from IN to OUT. Can you finish on par?",
+      BOARDS.length,"⚡  Align one tile",()=>{
+        const i=tiles.findIndex((_,j)=>turnsToGoal(j)>0);
+        if(i===-1||helped||won)return;
+        helped=action.disabled=true;action.textContent="Hint used";
+        rotate(i,turnsToGoal(i));
+      });
+    options.dataset.size=String(board.size);
+    tiles.forEach((mask,i)=>{
+      const b=cell("",()=>rotate(i));
+      b.disabled=board.fixed.includes(i);
+      b.dataset.turns="0";b.dataset.mask=String(mask);
+      pieces.push(b);
+    });
+    refresh();view.build();pieces[0].focus({preventScroll:true});
+  }
+
+  function echo(){
+    const count=ECHO_LENGTHS[round],reverse=round===ECHO_LENGTHS.length-1;
+    const notes=[293.66,369.99,440,587.33],pads=[],phrase=[];
+    for(let i=0;i<count;i++){
+      const pool=notes.map((_,j)=>j).filter(j=>j!==phrase.at(-1));
+      phrase.push(shuffle(pool)[0]);
+    }
+    if(reverse&&phrase.every((n,i)=>n===phrase[count-1-i])){
+      phrase[count-1]=notes.findIndex((_,i)=>i!==phrase[0]&&i!==phrase[count-2]);
+    }
+    const answer=reverse?phrase.slice().reverse():phrase;
+    let at=0,mistakes=0;
+    const report=()=>{stats.textContent=(reverse?"Reverse":"Forward")+"  ·  "+at+" / "+count+" notes";};
+    function pulse(i,ms){
+      const b=pads[i];
+      b.dataset.state="lit";b.setAttribute("aria-pressed","true");
+      chime(notes[i],notes[i]*1.003,.44);
+      after(ms,()=>{b.dataset.state="off";b.setAttribute("aria-pressed","false");});
+    }
+    function play(){
+      cancel();
+      at=0;report();
+      pads.forEach(b=>{b.dataset.state="off";b.setAttribute("aria-pressed","false");});
+      options.dataset.phase="playing";action.disabled=true;action.textContent="↻  Replay";
+      hint.textContent="Watch the dials…";
+      const beat=820-round*110+Math.min(2,mistakes)*115;
+      phrase.forEach((i,k)=>after(420+k*beat,()=>{
+        pulse(i,beat*.7);hint.textContent=(k+1)+"  ·  "+voices[i];
+      }));
+      after(420+count*beat,()=>{
+        options.dataset.phase="input";action.disabled=false;
+        hint.textContent=reverse?"Your turn. Last note first!":"Your turn. Repeat the sequence.";
+      });
+    }
+    function press(i){
+      if(options.dataset.phase!=="input")return;
+      pulse(i,240);
+      if(i!==answer[at]){
+        mistakes++;
+        options.dataset.phase="retry";action.disabled=true;
+        hint.textContent="Try again. Same notes, slower this time.";
+        after(1250,play);return;
+      }
+      at++;report();hint.textContent=voices[i]+"  ·  "+(count-at)+" left";
+      if(at===count)advance(count,ECHO_LENGTHS.length,echo);
+    }
+    layout("echo",reverse?"Backwards in time":"Echo chamber",
+      reverse?"Watch five notes. Play them back in reverse, from last to first.":"Watch the dials light up, then play the same notes in order. Sound is optional.",
+      ECHO_LENGTHS.length,"▶  Play pattern",play);
+    voices.forEach((label,i)=>{
+      const b=cell(label,()=>press(i));b.textContent=label;
+      b.dataset.state="off";b.setAttribute("aria-pressed","false");
+      pads.push(b);
+    });
+    report();hint.textContent="Press Play pattern to begin.";
+    view.build();action.focus({preventScroll:true});
+  }
+
+  function inscription(){
+    layout("choice","A choice at the Archive","Your prototype has a flaw. A demo is due today. What do you do?");
+    stats.textContent="Three melodies restored";
+    shuffle([["speed","Show only the parts that work and keep the flaw quiet."],
+      ["integrity","Explain the flaw, who it affects and how you would fix it."],
+      ["recognition","Let a teammate take the blame to protect the project."]]).forEach(([key,label])=>{
+      cell(label,()=>{
+        if(!finish(kind,{rounds:results,choice:key})){
+          hint.textContent="How would that choice affect the people trusting your work?";
+          chime(300,120);
+        }
+      }).textContent=label;
+    });
+    view.build();options.firstElementChild.focus({preventScroll:true});
+  }
+
+  ({memory,build:circuit,reflection:echo})[kind]();
+  return ()=>{
+    cancel();view.dispose();
+    action.removeEventListener("click",trigger);
+    options.replaceChildren();
+  };
 }

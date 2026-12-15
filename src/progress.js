@@ -1,18 +1,18 @@
-import {traceCircuit} from "./challenges.js?v=6";
+import {completedTrial, SECTIONS} from "./trials.js?v=8";
 export const MAX_PROGRESS_PAYLOAD_LENGTH = 8192;
 export const LEVELS = [
   { id: "trail", name: "A curious beginning", location: "beginning", chapters: ["beginning"],
-    instruction: "Follow the stars. Press Space or Jump to reach the high one." },
+    instruction: "Run the Skyway and collect twelve stars in three sectors." },
   { id: "memory", name: "The Academy", location: "academy", chapters: ["academy", "curiosity"],
-    instruction: "Visit the Academy and match three pairs of study cards." },
+    instruction: "Visit the Academy and match two decks of celestial cards." },
   { id: "build", name: "Research & Innovation", location: "research", chapters: ["research"],
-    instruction: "Visit Research & Innovation and rotate the tiles to light the lab." },
+    instruction: "Visit Research & Innovation and power two circuit boards." },
   { id: "reflection", name: "The Archive", location: "archive", chapters: ["heritage", "values"],
-    instruction: "At the pool, echo the symbols and solve the inscription." },
+    instruction: "At the pool, play three melodies and solve the inscription." },
   { id: "strength", name: "Inner Strength", location: "inner-strength", chapters: ["future"],
     instruction: "Enter Pulse Arena and clear four waves of robots." }
 ];
-export const STAR_COUNT = 3;
+export const STAR_COUNT = SECTIONS;
 
 export const INNER_OBSTACLES = Object.freeze([
   { id: "fear", name: "Fear" },
@@ -49,14 +49,10 @@ export function canEnterTrainingGround(completed) {
 // Only the current challenge can award its level. Repeating a task never advances twice.
 export function advance(completed, task, result) {
   if (!LEVELS[completed] || LEVELS[completed].id !== task) return completed;
-  const passed = {
-    trail: () => result === STAR_COUNT,
-    memory: () => result === 3,
-    build: () => Array.isArray(result) && result.length===9 && traceCircuit(result).solved,
-    reflection: () => result === "integrity",
-    strength: () => result === INNER_OBSTACLE_IDS.length
-  };
-  return passed[task]() ? completed + 1 : completed;
+  const passed = task === "strength"
+    ? result === INNER_OBSTACLE_IDS.length
+    : completedTrial(task,result);
+  return passed ? completed + 1 : completed;
 }
 
 export function normaliseProgress(saved) {

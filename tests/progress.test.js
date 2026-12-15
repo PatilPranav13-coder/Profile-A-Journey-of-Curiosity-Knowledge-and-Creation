@@ -6,9 +6,9 @@ import {
   normaliseProgress, parseProgressPayload, canOpenChapter, canEnterTrainingGround
 } from "../src/progress.js";
 
-import {CIRCUIT, rotateTile, traceCircuit} from "../src/challenges.js";
+import {CIRCUIT, BOARDS, scramble, rotateTile, traceCircuit, buildRoute, jumpHeight, gateResult, validGrid} from "../src/trials.js";
 const tasks = LEVELS.map(l => l.id);
-const solutions = [3, 3, CIRCUIT, "integrity", INNER_OBSTACLE_IDS.length];
+const solutions = [3, [3,6], BOARDS.map(b=>b.target), {choice:"integrity",rounds:[3,4,5]}, INNER_OBSTACLE_IDS.length];
 const wrong = [2, 1, 3, "speed", 19];
 
 test("five sequential tasks cover all seven stories exactly once", () => {
@@ -99,7 +99,46 @@ test("circuit requires both terminals and all nine connected tiles",()=>{
   for (let i=0;i<9;i++) {
     const changed=[...CIRCUIT];
     changed[i]=rotateTile(changed[i]);
-    assert.equal(advance(2,"build",changed),2);
+    assert.equal(advance(2,"build",[changed,BOARDS[1].target]),2);
     assert.equal(rotateTile(rotateTile(rotateTile(changed[i]))),CIRCUIT[i]);
+  }
+});
+
+
+test("both Skyway layouts have achievable jumps, lanes and sector boundaries",()=>{
+  for (const value of [0,.75]){
+    const gates=buildRoute(()=>value);
+    assert.equal(gates.length,12);
+    assert.equal(gates.filter(g=>g.high).length,6);
+    gates.forEach(({lane,high,distance},i)=>{
+      assert.ok(Math.abs(lane)<=1);
+      assert.equal(distance,(i+1)*14);
+      assert.equal(gateResult(gates[i],lane*2.5,0),high?"jump":"clear");
+      assert.equal(gateResult(gates[i],lane*2.5,jumpHeight(.5)),"clear");
+      assert.equal(gateResult(gates[i],lane*2.5+2.5,2),"lane");
+    });
+  }
+});
+
+test("circuits start broken, respect locks and reject open branches",()=>{
+  for(const board of BOARDS){
+    for(const seed of [0,.4,.9]){
+      const tiles=scramble(board,()=>seed);
+      for(const i of board.fixed)assert.equal(tiles[i],board.target[i]);
+      assert.equal(traceCircuit(tiles).solved,false);
+    }
+    assert.equal(validGrid(board.target,board),true);
+    for(let i=0;i<board.target.length;i++){
+      const tiles=board.target.slice();
+      tiles[i]=rotateTile(tiles[i]);
+      assert.equal(validGrid(tiles,board),false);
+    }
+  }
+});
+
+test("incomplete rounds cannot unlock the next level",()=>{
+  for(const [index,results] of [[1,[[3],[6,3],3]],[2,[[CIRCUIT],CIRCUIT]],
+    [3,[{rounds:[3,4],choice:"integrity"},{rounds:[3,4,5],choice:"speed"},"integrity"]]]){
+    for(const value of results)assert.equal(advance(index,tasks[index],value),index);
   }
 });

@@ -9,7 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <title>The Pranav Experience — A Journey of Curiosity</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-  <link rel="stylesheet" href="./styles.css?v=7">
+  <link rel="stylesheet" href="./styles.css?v=8">
 </head>
 <body>
   <main id="app">
@@ -54,7 +54,7 @@
       <aside class="quest-card">
         <div class="card-kicker"><span class="live-dot"></span> YOUR JOURNEY</div>
         <div class="quest-title" id="questTitle">A curious beginning</div>
-        <p id="questDescription">Walk through the three gold stars.</p>
+        <p id="questDescription">Collect all twelve Skyway stars.</p>
         <div class="progress-track"><span id="progressBar"></span></div>
         <div class="progress-caption"><span id="progressText">0 / 5 LEVELS</span><span id="progressPercent">0%</span></div>
         <button id="guideButton" class="guide-button">Return to level path</button>
@@ -77,7 +77,27 @@
       <button type="button" class="side-cue" id="turnRight" aria-label="Turn right toward off-screen robots" hidden>›</button>
       <span id="pulseWarning" hidden>◇  DODGE</span>
       <span id="hitMarker" hidden></span>
-      <button id="jumpButton" class="jump" type="button" hidden>↑ Jump</button>
+      <section id="runHud" aria-label="Skyway" hidden>
+        <div class="run-data">
+          <div><span id="runStage"></span><strong id="runTally"></strong></div>
+          <div id="runScore"></div>
+        </div>
+        <div class="run-actions">
+          <button id="runPace" data-run="pace" title="Switch between Sprint and slower Cruise">Sprint</button>
+          <button id="runStart" data-run="pause">Start run</button>
+          <button id="endRun">End practice</button>
+        </div>
+        <strong id="runCue"></strong>
+        <div class="run-tips">
+          <strong id="runHelp" role="status"></strong>
+          <span>← → or A D to steer · Space to jump · W to start · Cruise for extra time</span>
+        </div>
+        <div class="run-controls">
+          <button data-run="left" aria-label="Move left one lane">←</button>
+          <button data-run="right" aria-label="Move right one lane">→</button>
+          <button id="runJump" data-run="jump">↑ Jump</button>
+        </div>
+      </section>
       <button id="resetView" class="arena-reset" type="button" hidden>Recenter</button>
       <div class="crosshair" aria-hidden="true"><span></span></div>
       <div id="nearbyHint" class="nearby-hint" aria-live="polite" hidden><span class="keycap">E</span><span id="nearbyText">Explore chapter</span></div>
@@ -110,16 +130,21 @@
       </article>
     </section>
 
-    <section id="puzzlePanel" class="story-panel" hidden aria-modal="true" role="dialog" aria-labelledby="puzzleTitle">
-      <div class="panel-backdrop" data-close="true"></div>
-      <article class="panel-card puzzle-card">
-        <button class="panel-close" data-close="true" aria-label="Close puzzle">×</button>
-        <div id="taskIndex" class="panel-index"></div>
-        <div id="taskName" class="panel-category"></div>
-        <h2 id="puzzleTitle"></h2>
-        <p id="taskIntro" class="puzzle-intro"></p>
-        <div id="taskOptions" class="puzzle-options"></div>
-        <p id="puzzleFeedback" class="puzzle-feedback" role="status"></p>
+    <section id="puzzlePanel" hidden aria-modal="true" role="dialog" aria-labelledby="puzzleTitle">
+      <button class="exit-trial" data-close="true" aria-label="Close puzzle">×</button>
+      <article class="trial">
+        <header>
+          <div class="trial-label"><span id="taskIndex"></span> · <span id="taskName"></span></div>
+          <h2 id="puzzleTitle"></h2>
+          <p id="taskIntro"></p>
+        </header>
+        <div class="trial-state">
+          <div id="roundCount"></div>
+          <strong id="taskStats"></strong>
+          <p id="puzzleFeedback" role="status"></p>
+          <button id="taskAction" type="button"></button>
+        </div>
+        <div id="taskOptions" role="group" aria-labelledby="puzzleTitle"></div>
       </article>
     </section>
 
@@ -147,6 +172,6 @@
     </div>
     <div id="errorMessage" class="error-message" hidden> The 3D world could not be loaded. Check your internet connection, confirm WebGL is enabled, and refresh the page.</div>
   </main>
-  <script type="module" src="./src/game.js?v=7"></script>
+  <script type="module" src="./src/game.js?v=8"></script>
 </body>
 </html>

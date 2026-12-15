@@ -7,17 +7,21 @@ Explore a 3D city, solve five challenges in sequence and unlock seven stories ab
 
 | Level | Task | Stories earned |
 | --- | --- | --- |
-| 01 | Run through the stars. Jump for the second one with Space or Jump | The Beginning |
-| 02 | Pair up the three constellations in as few turns as possible | The Academy and The Curiosity Centre |
-| 03 | Rotate tiles to connect the whole circuit from IN to OUT | Research & Innovation and the project collection |
-| 04 | Echo four symbols at the pool, then make a decision about a flawed prototype | The Heritage Archives and The Principles Archive |
+| 01 | Run the Skyway, collect twelve stars and jump over gold bars | The Beginning |
+| 02 | Match three pairs, then six. Each deck has one two-second scan | The Academy and The Curiosity Centre |
+| 03 | Power the 3×3 circuit and the branching 4×4 board. Gold contacts stay fixed | Research & Innovation and the project collection |
+| 04 | Repeat three notes, then four. Reverse five notes and decide how to handle a flawed prototype | The Heritage Archives and The Principles Archive |
 | 05 | Clear four waves of robots in Pulse Arena | My Future Ambitions |
 
 Turn the illustrated pages with topic tabs, arrows or a swipe. The button at the bottom takes you to the next story or level. Use the journal to read earned stories and replay any cleared challenge. Practice runs leave your original progress intact.
 
 The moon and sun switch the interface and the city lighting. The default follows the device's color preference. Sound is optional and starts off. Theme, sound and the arena best score are saved locally.
 
-Each browser saves completed tasks, collected stars and cleared robots under `pranav-experience-levels-v1`. The older free-exploration save is left untouched. Puzzles restart when closed.
+Each browser saves completed tasks, completed Skyway sectors and cleared robots under `pranav-experience-levels-v1`. The older free-exploration save is left untouched. Puzzles restart when closed.
+
+### Skyway controls
+
+Press Start run or W to set off. A and D, left and right arrows or the on-screen arrows move one lane at a time. Jump with Space or the Jump button when it turns gold. Choose Cruise for more time. Pause with S or the pause button. A miss resets the streak and lets you retry that gate. Each set of four stars saves a checkpoint. Earlier saves with one or two stars resume at the corresponding checkpoint.
 
 ### Run locally
 Node.js 20+ is recommended for the checks. No package installation is required for the game itself.
