@@ -1,7 +1,7 @@
 import { bevel, finish, halo } from "./surfaces.js?v=7";
 import { buildDrone, arenaDetail } from "./drones.js?v=7";
 import { ROLES, makePilot, evade, moveBot, beginCharge, finishCharge, blocked, beat, roleFor, waveRoster } from "./brains.js?v=7";
-import { chime } from "./challenges.js?v=6";
+import { chime } from "./challenges.js?v=8";
 
 // The practice mode keeps its own progress. A replay never changes the saved run.
 export function createArcade({THREE, root, camera, player, box, material, addMesh, dispose, cover,

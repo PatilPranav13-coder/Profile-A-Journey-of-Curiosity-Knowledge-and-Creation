@@ -3,7 +3,7 @@ import { promenade, nightGlow, poolDetails } from "./town.js?v=7";
 import { showPages, postcard } from "./album.js?v=6";
 import { mountTask, chime } from "./challenges.js?v=8";
 import { skyRun } from "./skyway.js?v=8";
-import { createArcade } from "./arcade.js?v=7";
+import { createArcade } from "./arcade.js?v=8";
 
 let THREE,animatePool;
 const THREE_MODULE_URL = "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
@@ -1599,6 +1599,7 @@ function bindControls() {
       }
       if(event.code==="KeyE")return;
     }
+    if(anyPanelOpen() && event.code.startsWith("Arrow"))return;
     const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     if (movementKeys.includes(event.code)) {
       event.preventDefault();
