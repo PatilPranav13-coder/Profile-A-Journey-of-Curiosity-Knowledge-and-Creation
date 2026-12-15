@@ -10,7 +10,7 @@ const site = "https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosi
 const run = process.env.GITHUB_REF === "refs/heads/audit/library-phone" &&
   process.env.GITHUB_EVENT_NAME === "push";
 
-test("Touch-only playthrough of the menu branch and verify all story gates", {
+test("Touch-only playthrough of the deployed game and verify all story gates", {
   skip: !run, timeout: 265000
 }, async () => {
   // Keep the test dependency confined to the disposable runner.
@@ -27,16 +27,6 @@ test("Touch-only playthrough of the menu branch and verify all story gates", {
     page.on("pageerror", e => { errors.push(e.message); console.log("Error:",e.stack); });
     page.on("console", e => { if (e.type()==="error") console.log("Browser error",e.text().slice(0,500)); });
 
-    await page.route(site+"**",route=>{
-      const path = new URL(route.request().url()).pathname.slice(new URL(site).pathname.length) || "index.html";
-      const mime={"js":"text/javascript","html":"text/html","css":"text/css","svg":"image/svg+xml","jpg":"image/jpeg"}[path.split(".").pop()];
-      if(!mime || !/^(index\.html|pranav\.jpg|styles\.css|favicon\.svg|src\/[a-z]+\.js)$/.test(path))return route.abort();
-      return route.fulfill({path,contentType:mime});
-    });
-    const snap=async label=>{
-      const jpg=await page.screenshot({type:"jpeg",quality:52,scale:"css"});
-      for(const part of jpg.toString('base64').match(/.{1,3100}/g))console.log("FRAME_"+label+" "+part);
-    };
     await page.addInitScript(() => {
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener("observe", ({ detail: scene }) => {
@@ -85,16 +75,17 @@ test("Touch-only playthrough of the menu branch and verify all story gates", {
     assert.equal(await $(".level-tile").count(),5);
     assert.equal(await $(".level-tile:enabled").count(),1);
     assert.equal(await $(".level-tile:disabled").count(),4);
-    await snap("library");
     console.log("Menu five games present",await $(".tile-body strong").allInnerTexts());
     await $("#intro .theme-toggle").tap();
     assert.equal(await $("html").getAttribute("data-theme"),"dark");
     await page.reload();
     assert.equal(await $("html").getAttribute("data-theme"),"dark");
+    await page.waitForFunction(()=>document.querySelector(".level-tile").getAttribute("aria-current")==="true");
     const button = await $("#startButton").boundingBox();
     assert.ok(button.y+button.height<844);
     await $("[data-level=\"0\"]").tap();
     await $("#scene canvas").waitFor();
+    assert.ok(!(await $("#game.lite").count()));
     await page.waitForTimeout(1600);
     assert.equal(await page.evaluate(()=>typeof window.projectObstacles), "function");
     await $(".toolbar .theme-toggle").tap();
@@ -114,7 +105,7 @@ test("Touch-only playthrough of the menu branch and verify all story gates", {
     await $("#runHud").waitFor({timeout:4000});
     await press($("#runPace"));
     assert.ok(await $("#runPace").getAttribute("aria-label"));
-    assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(r=>r.name.includes("/src/skyway.js?v=8"))));
+    assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(r=>r.name.includes("/src/skyway.js?v=9"))));
     assert.equal((await page.request.get(site+"favicon.svg")).status(),200);
     console.log("Live game menu assets, game HUD and favicon confirmed");
     await input("w");
@@ -164,7 +155,6 @@ test("Touch-only playthrough of the menu branch and verify all story gates", {
     await $("#puzzleHome").tap();
     assert.equal(await $(".level-tile:enabled").count(),3);
     assert.equal(await $(".level-tile:disabled").count(),2);
-    await snap("saved");
     await $('[data-level="1"]').tap();
     await $('#taskOptions[data-mode=cards]').waitFor({timeout:5500});
     await $("#puzzleHome").tap();
