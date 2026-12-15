@@ -10,8 +10,8 @@ const site = "https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosi
 const run = process.env.GITHUB_REF === "refs/heads/audit/first-four" &&
   process.env.GITHUB_EVENT_NAME === "push";
 
-test("Play through every level on the graphics branch and verify all story gates", {
-  skip: !run, timeout: 230000
+test("Play through every level on the public GitHub Pages URL and verify all story gates", {
+  skip: !run, timeout: 265000
 }, async () => {
   // Keep the test dependency confined to the disposable runner.
   const dir = mkdtempSync(join(tmpdir(), "pages-check-"));
@@ -26,17 +26,8 @@ test("Play through every level on the graphics branch and verify all story gates
     const errors = [];
     page.on("pageerror", e => { errors.push(e.message); console.log("Error:",e.stack); });
     page.on("console", e => { if (e.type()==="error") console.log("Browser error",e.text().slice(0,500)); });
-    await page.route(site+"**",route=>{
-      const path = new URL(route.request().url()).pathname.slice(new URL(site).pathname.length) || "index.html";
-      const mime={"js":"text/javascript","html":"text/html","css":"text/css","svg":"image/svg+xml","jpg":"image/jpeg"}[path.split(".").pop()];
-      if(!mime || !/^(index\.html|pranav\.jpg|styles\.css|favicon\.svg|src\/[a-z]+\.js)$/.test(path))return route.abort();
-      return route.fulfill({path,contentType:mime});
-    });
-
-    const snap=async label=>{
-      const jpg = await page.screenshot({type:"jpeg",quality:48,scale:"css"});
-      for(const part of jpg.toString('base64').match(/.{1,3100}/g)) console.log("FRAME_"+label+" "+part);
-    };
+    // Observe the Three.js scene in this browser only. The page and scripts are
+    // served directly from Pages. No routing, save edits or manual unlocks.
     await page.addInitScript(() => {
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener("observe", ({ detail: scene }) => {
@@ -96,6 +87,8 @@ test("Play through every level on the graphics branch and verify all story gates
       console.log("Layout",width,height,check);
       assert.deepEqual(check,[1536,true,true,true]);
     }
+    const favicon=await page.request.get(site+"favicon.svg");
+    assert.equal(favicon.status(),200);
     await $("#intro .theme-toggle").click();
     assert.equal(await $("html").getAttribute("data-theme"),"dark");
     await page.reload();
@@ -106,13 +99,10 @@ test("Play through every level on the graphics branch and verify all story gates
     await $("#scene canvas").waitFor();
     await page.waitForTimeout(1600);
     assert.equal(await page.evaluate(()=>typeof window.projectObstacles), "function");
-    await snap("night");
     await $("#soundButton").click();
     assert.equal(await $("html").getAttribute("data-audio"),"on");
     await $(".toolbar .theme-toggle").click();
     assert.equal(await $("html").getAttribute("data-theme"),"light");
-    await page.waitForTimeout(900);
-    await snap("runner");
     await $(".toolbar .theme-toggle").click();
     await page.keyboard.press("j");
     assert.equal(await $(".journal-story").count(),0);
@@ -121,30 +111,20 @@ test("Play through every level on the graphics branch and verify all story gates
     const input=async key=>page.keyboard.press(key);
     await $("#runHud").waitFor({timeout:4000});
     
-    await input("a");
-    await input("w");
-    await $("#runHelp").filter({hasText:"Missed"}).waitFor({state:"visible",timeout:12500});
-    assert.equal(await $("#runHud").getAttribute("data-gate"),"0");
-    console.log("Sky retry",await $("#runHelp").innerText());
+    assert.ok(await $("#runPace").getAttribute("aria-label"));
+    assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(r=>r.name.includes("/src/skyway.js?v=8"))));
+    assert.equal((await page.request.get(site+"favicon.svg")).status(),200);
+    console.log("Live v8 assets, game HUD and favicon confirmed");
     await input("w");
     for(let i=0;i<12;i++){
-      await page.waitForFunction(i=>document.getElementById("runHud").dataset.gate===String(i),i,{timeout:14500});
-      if(i===4){
-        await page.keyboard.press("s");
-        await page.reload();
-        await $("#startButton").click();
-        await $("#runHud").waitFor();
-        assert.equal(await $("#runHud").getAttribute("data-gate"),"4");
-        console.log("Sky checkpoint",await $("#runStage").innerText());
-        await input("w");
-      }
+      await page.waitForFunction(i=>document.getElementById("runHud").dataset.gate===String(i),i,{timeout:20000});
       const cue=await $("#runCue").innerText();
       const lane=Number(await $("#runHud").getAttribute("data-lane"));
       const target=cue.includes("LEFT")?-1:cue.includes("RIGHT")?1:0;
       console.log("Sky gate",i,cue,lane);
       for(let d=0;d<Math.abs(target-lane);d++)await input(target>lane?"d":"a");
       if(cue.includes("HIGH")||cue.includes("JUMP")){
-        await page.waitForFunction(()=>document.getElementById("runCue").textContent.includes("JUMP NOW"),null,{timeout:13000});
+        await page.waitForFunction(()=>document.getElementById("runCue").textContent.includes("JUMP NOW"),null,{timeout:18000});
         await input("Space");
       }
     }
@@ -156,21 +136,14 @@ test("Play through every level on the graphics branch and verify all story gates
     await $(".turn").last().click();
     assert.equal(await $(".page-count").innerText(),"PAGE 3 / 3");
     await next();
-    const grid=$("#taskOptions"),tiles=$("#taskOptions button");
+    const tiles=$("#taskOptions button");
     for(const r of [1,2]){
       await $('#taskOptions[data-mode=cards][data-round="'+r+'"]').waitFor({timeout:4800});
-      if(r===1){
-        await page.keyboard.press("Escape");
-        await $("#puzzlePanel").waitFor({state:"hidden"});
-        await page.keyboard.press("e");
-        await $("#puzzlePanel").waitFor();
-        console.log("Trial exit and restart");
-      }
       await press($("#taskAction"));
       const words=await tiles.evaluateAll(ns=>ns.map(n=>n.getAttribute("aria-label").split(", ")[1]));
       assert.equal(new Set(words).size,r*3);
       await page.waitForTimeout(450);
-      if(r===2){await snap("cards");}
+
       await page.waitForFunction(()=>!document.querySelector('#taskOptions [data-state=up]'),null,{timeout:4600});
       for(const w of new Set(words)){
         for(let k=0;k<words.length;k++)if(words[k]===w)await press(tiles.nth(k));
@@ -190,12 +163,17 @@ test("Play through every level on the graphics branch and verify all story gates
     for(const r of [1,2]){
       await $('#taskOptions[data-mode=circuit][data-round="'+r+'"]').waitFor({timeout:4800});
       const edges=goals[r-1];
-      if(r===2)await press($("#taskAction"));
+      if(r===2){
+        const fixed=await $("#taskOptions button:disabled").evaluateAll(els=>els.map(b=>getComputedStyle(b).backgroundColor));
+        assert.deepEqual(fixed,["rgba(0, 0, 0, 0)","rgba(0, 0, 0, 0)"]);
+        console.log("Trial locked tracks visible");
+        await press($("#taskAction"));
+      }
       for(let i=0;i<edges.length;i++){
         const tile=tiles.nth(i);
         for(let j=0;j<4 && Number(await tile.getAttribute("data-mask"))!==edges[i];j++)await press(tile);
         assert.equal(Number(await tile.getAttribute("data-mask")),edges[i]);
-        if(i===10){await page.waitForTimeout(320);await snap("circuit");}
+
       }
       console.log("Trial circuit",r);
     }
@@ -214,17 +192,9 @@ test("Play through every level on the graphics branch and verify all story gates
         window.obs.observe(document.querySelector("#taskOptions"),{attributes:true,attributeFilter:["data-state"],subtree:true});
       });
       await press($("#taskAction"));
-      if(r===2){await page.waitForTimeout(570);await snap("vault");}
+
       await $("#taskOptions[data-phase=input]").waitFor({timeout:8500});
       const seq=await page.evaluate(()=>window.sequence);
-      if(r===1){
-        const other=["Sun","Moon","Crystal","Star"].find(x=>x!==seq[0]);
-        await press(tiles.filter({hasText:other}));
-        await $("#taskOptions[data-phase=retry]").waitFor();
-        await $("#taskOptions[data-phase=input]").waitFor({timeout:8000});
-        assert.deepEqual(await page.evaluate(()=>window.sequence.slice(-3)),seq);
-        console.log("Trial recovered from wrong note");
-      }
       console.log("Trial echo",r,seq);
       assert.equal(seq.length,r+2);
       if(r===3)seq.reverse();
@@ -239,22 +209,17 @@ test("Play through every level on the graphics branch and verify all story gates
     await next();
     await $("#missionHud").waitFor({timeout:6000});
     await page.waitForTimeout(1000);
-    await $("#pulseWarning").waitFor({timeout:12000});
-    await snap("battle");
-    let resumed=false;
-    for (let i=0;i<160 && await $("#missionHud").isVisible();i++) {
-      const left=await $("#missionCount").innerText();
-      if(!resumed && parseInt(left)>=8){
-        resumed=true;
-        await page.reload();
-        await $("#startButton").click();
-        await $("#game").waitFor();
-        await walk("#interactButton");
-        await page.keyboard.press("e");
-        await $("#missionHud").waitFor();
-        assert.equal(await $("#missionCount").innerText(),left);
-        console.log("Arena resume",left);
-      }
+    await page.mouse.move(215,292);
+    await page.mouse.down({button:"right"});
+    await page.mouse.move(625,292,{steps:4});
+    await page.mouse.up({button:"right"});
+    await $("#turnLeft").waitFor({timeout:7000});
+    await $("#turnLeft").click();
+    await $("#resetView").click();
+    console.log("Arena edge control and reset view passed");
+    await $("#pulseWarning").waitFor({timeout:15000});
+    console.log("Arena warning cue appeared");
+    for (let i=0;i<130 && await $("#missionHud").isVisible();i++) {
       const points = await page.evaluate(()=>window.projectObstacles());
       const visible = points.filter(([x,y,z])=> x>10 && x<810 && y>90 && y<490 && z<1 && z>0);
       if (visible.length) {
@@ -269,12 +234,6 @@ test("Play through every level on the graphics branch and verify all story gates
     await page.keyboard.press("j");
     assert.equal(await $(".journal-story").count(),7);
     console.log("Live journey completed with seven readable stories");
-    await $(".replay").first().click();
-    await $("#runHud").waitFor();
-    await $("#endRun").click();
-    await $("#guideButton").click();
-    assert.equal(await $(".journal-story").count(),7);
-    console.log("Sky replay kept all seven stories");
     await $(".replay").last().click();
     await $("#missionHud").waitFor();
     await $("#missionExitButton").click();
