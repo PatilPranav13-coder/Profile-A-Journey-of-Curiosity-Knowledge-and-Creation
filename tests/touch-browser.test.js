@@ -10,8 +10,8 @@ const site = "https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosi
 const run = process.env.GITHUB_REF === "refs/heads/audit/skyway-phone" &&
   process.env.GITHUB_EVENT_NAME === "push";
 
-test("Touch-only playthrough on the feature branch and verify all story gates", {
-  skip: !run, timeout: 230000
+test("Touch-only playthrough of the deployed game and verify all story gates", {
+  skip: !run, timeout: 265000
 }, async () => {
   // Keep the test dependency confined to the disposable runner.
   const dir = mkdtempSync(join(tmpdir(), "pages-check-"));
@@ -27,17 +27,6 @@ test("Touch-only playthrough on the feature branch and verify all story gates", 
     page.on("pageerror", e => { errors.push(e.message); console.log("Error:",e.stack); });
     page.on("console", e => { if (e.type()==="error") console.log("Browser error",e.text().slice(0,500)); });
 
-    await page.route(site+"**",route=>{
-      const path = new URL(route.request().url()).pathname.slice(new URL(site).pathname.length) || "index.html";
-      const mime={"js":"text/javascript","html":"text/html","css":"text/css","svg":"image/svg+xml","jpg":"image/jpeg"}[path.split(".").pop()];
-      if(!mime || !/^(index\.html|pranav\.jpg|styles\.css|favicon\.svg|src\/[a-z]+\.js)$/.test(path))return route.abort();
-      return route.fulfill({path,contentType:mime});
-    });
-
-    const snap=async label=>{
-      const jpg = await page.screenshot({type:"jpeg",quality:48,scale:"css"});
-      for(const part of jpg.toString('base64').match(/.{1,3100}/g)) console.log("FRAME_"+label+" "+part);
-    };
     await page.addInitScript(() => {
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener("observe", ({ detail: scene }) => {
@@ -107,27 +96,23 @@ test("Touch-only playthrough on the feature branch and verify all story gates", 
       coords[key]=[b.x+b.width/2,b.y+b.height/2];
     }
     const input=async key=>page.touchscreen.tap(...coords[key]);
-    await page.evaluate(()=>{
-      const h=document.getElementById("runHud");
-      new MutationObserver(()=>console.log("Sky mode",h.dataset.state,h.dataset.lane,h.dataset.gate,document.getElementById("runHelp").textContent))
-        .observe(h,{attributes:true,attributeFilter:["data-state","data-lane"]});
-      h.addEventListener("pointerdown",e=>console.log("Sky pointer",e.target.textContent,document.getElementById("runCue").textContent));
-    });
-    page.on("console", m=>{if(m.text().startsWith("Sky"))console.log(m.text());});
+
     await $("#runHud").waitFor({timeout:4000});
-    await snap("phone");
-    console.log("Sky touch",coords);
     await press($("#runPace"));
+    assert.ok(await $("#runPace").getAttribute("aria-label"));
+    assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(r=>r.name.includes("/src/skyway.js?v=8"))));
+    assert.equal((await page.request.get(site+"favicon.svg")).status(),200);
+    console.log("Live v8 assets, game HUD and favicon confirmed");
     await input("w");
     for(let i=0;i<12;i++){
-      await page.waitForFunction(i=>document.getElementById("runHud").dataset.gate===String(i),i,{timeout:14500});
+      await page.waitForFunction(i=>document.getElementById("runHud").dataset.gate===String(i),i,{timeout:20000});
       const cue=await $("#runCue").innerText();
       const lane=Number(await $("#runHud").getAttribute("data-lane"));
       const target=cue.includes("LEFT")?-1:cue.includes("RIGHT")?1:0;
       console.log("Sky gate",i,cue,lane);
       for(let d=0;d<Math.abs(target-lane);d++)await input(target>lane?"d":"a");
       if(cue.includes("HIGH")||cue.includes("JUMP")){
-        await page.waitForFunction(()=>document.getElementById("runCue").textContent.includes("JUMP NOW"),null,{timeout:13000});
+        await page.waitForFunction(()=>document.getElementById("runCue").textContent.includes("JUMP NOW"),null,{timeout:18000});
         await input("Space");
       }
     }
@@ -140,16 +125,15 @@ test("Touch-only playthrough on the feature branch and verify all story gates", 
     await $(".turn").last().tap();
     assert.equal(await $(".page-count").innerText(),"PAGE 3 / 3");
     await next();
-    const grid=$("#taskOptions"),tiles=$("#taskOptions button");
+    const tiles=$("#taskOptions button");
     for(const r of [1,2]){
       await $('#taskOptions[data-mode=cards][data-round="'+r+'"]').waitFor({timeout:4800});
       await press($("#taskAction"));
       const words=await tiles.evaluateAll(ns=>ns.map(n=>n.getAttribute("aria-label").split(", ")[1]));
       assert.equal(new Set(words).size,r*3);
       await page.waitForTimeout(450);
-      if(r===2){await snap("cards");}
+
       await page.waitForFunction(()=>!document.querySelector('#taskOptions [data-state=up]'),null,{timeout:4600});
-      if(r===2){await page.waitForTimeout(550);await snap("backs");}
       for(const w of new Set(words)){
         for(let k=0;k<words.length;k++)if(words[k]===w)await press(tiles.nth(k));
       }
@@ -169,12 +153,17 @@ test("Touch-only playthrough on the feature branch and verify all story gates", 
     for(const r of [1,2]){
       await $('#taskOptions[data-mode=circuit][data-round="'+r+'"]').waitFor({timeout:4800});
       const edges=goals[r-1];
-      if(r===2)await press($("#taskAction"));
+      if(r===2){
+        const fixed=await $("#taskOptions button:disabled").evaluateAll(els=>els.map(b=>getComputedStyle(b).backgroundColor));
+        assert.deepEqual(fixed,["rgba(0, 0, 0, 0)","rgba(0, 0, 0, 0)"]);
+        console.log("Trial locked tracks visible");
+        await press($("#taskAction"));
+      }
       for(let i=0;i<edges.length;i++){
         const tile=tiles.nth(i);
         for(let j=0;j<4 && Number(await tile.getAttribute("data-mask"))!==edges[i];j++)await press(tile);
         assert.equal(Number(await tile.getAttribute("data-mask")),edges[i]);
-        if(i===10){await page.waitForTimeout(320);await snap("circuit");}
+
       }
       console.log("Trial circuit",r);
     }
@@ -193,7 +182,7 @@ test("Touch-only playthrough on the feature branch and verify all story gates", 
         window.obs.observe(document.querySelector("#taskOptions"),{attributes:true,attributeFilter:["data-state"],subtree:true});
       });
       await press($("#taskAction"));
-      if(r===2){await page.waitForTimeout(570);await snap("vault");}
+
       await $("#taskOptions[data-phase=input]").waitFor({timeout:8500});
       const seq=await page.evaluate(()=>window.sequence);
       console.log("Trial echo",r,seq);
@@ -209,16 +198,39 @@ test("Touch-only playthrough on the feature branch and verify all story gates", 
     assert.match(await $("#panelTitle").innerText(),/way matters/i);
     await next();
     await $("#missionHud").waitFor({timeout:6000});
-    console.log("Arena reached",await $("#missionCount").innerText());
+    await page.waitForTimeout(1000);
+    await $("#pulseWarning").waitFor({timeout:15000});
+    console.log("Arena warning cue appeared");
+    for (let i=0;i<130 && await $("#missionHud").isVisible();i++) {
+      const points = await page.evaluate(()=>window.projectObstacles());
+      const visible = points.filter(([x,y,z])=> x>10 && x<380 && y>225 && y<640 && z<1 && z>0);
+      if(!visible.length && points.length) {
+        const goal=points.find(p=>p[2]<1) || points[0];
+        const dx=goal[2]>1 ? 90 : Math.max(-90,Math.min(90,(goal[0]-195)*.51));
+        const input=await page.context().newCDPSession(page);
+        for(const [type,x] of [["touchStart",180],["touchMove",180+dx],["touchEnd",0]]){
+          await input.send("Input.dispatchTouchEvent",{type,touchPoints:x?[{x,y:500}]:[]});
+        }
+        await input.detach();
+      }
+
+      if (visible.length) {
+        const [x,y] = visible[i%visible.length];
+        await page.touchscreen.tap(x,y);
+      }
+      if (i%10===0) console.log("Level 5 wave",await $("#wave").innerText(),await $("#missionCount").innerText(),points.length);
+      await page.waitForTimeout(275);
+    }
+    await checkLevel(5);
+    await $("#continueButton").tap();
+    await $("#journalButton").tap();
+    assert.equal(await $(".journal-story").count(),7);
+    console.log("Live journey completed with seven readable stories");
+    await $(".replay").last().tap();
+    await $("#missionHud").waitFor();
     await $("#missionExitButton").tap();
-    await $("#journalButton").tap();
-    assert.equal(await $(".journal-story").count(),6);
-    await $(".replay").first().tap();
-    await $("#runHud").waitFor();
-    await $("#endRun").tap();
-    await $("#journalButton").tap();
-    assert.equal(await $(".journal-story").count(),6);
-    console.log("Trial journal replay retained the six earned stories");
+    await $("#guideButton").tap();
+    assert.equal(await $(".journal-story").count(),7);
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 });
