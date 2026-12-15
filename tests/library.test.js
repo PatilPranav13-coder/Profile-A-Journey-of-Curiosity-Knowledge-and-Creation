@@ -125,7 +125,7 @@ test("Play through every level on the menu branch and verify all story gates", {
     await $("#runHud").waitFor({timeout:4000});
     
     assert.ok(await $("#runPace").getAttribute("aria-label"));
-    assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(r=>r.name.includes("/src/skyway.js?v=8"))));
+    assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(r=>r.name.includes("/src/skyway.js?v=9"))));
     assert.equal((await page.request.get(site+"favicon.svg")).status(),200);
     console.log("Live game menu assets, game HUD and favicon confirmed");
     await input("w");

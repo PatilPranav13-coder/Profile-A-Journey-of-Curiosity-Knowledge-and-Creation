@@ -34,7 +34,7 @@ Node.js 20+ is recommended for the checks. No package installation is required f
 python -m http.server 8000
 ```
 
-Open http://localhost:8000. Loading the Three.js modules from jsDelivr requires an internet connection. The game uses ES modules and must be served over HTTP rather than opened directly as a `file://` URL.
+Open http://localhost:8000. If the browser cannot load Three.js from jsDelivr or initialize WebGL, all five games switch to local 2D rendering. The 2D arena uses four waves of moving targets and the same 20 saved clears. Free exploration requires the 3D engine. The game uses ES modules and must be served over HTTP rather than opened directly as a `file://` URL.
 
 ### Controls
 - **WASD / arrow keys:** move
