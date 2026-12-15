@@ -64,6 +64,16 @@ export function mountTask(task,valid,finish,graphics){
   }
   const trigger=()=>{if(valid()&&!action.disabled)act?.();};
   action.addEventListener("click",trigger);
+  function navigate(e){
+    const width=Number(options.dataset.size)||(options.dataset.mode==="choice"?1:2);
+    const step={ArrowRight:1,ArrowLeft:-1,ArrowUp:-width,ArrowDown:width}[e.key];
+    if(!step)return;
+    e.preventDefault();
+    let i=Array.from(options.children).indexOf(e.target);
+    do {i+=step;} while(options.children[i]?.disabled);
+    options.children[i]?.focus();
+  }
+  options.addEventListener("keydown",navigate);
   function cell(label,fn){
     const b=document.createElement("button");
     b.type="button";b.setAttribute("aria-label",label);
@@ -169,7 +179,7 @@ export function mountTask(task,valid,finish,graphics){
       moves+=n;chime(256,530,.12,"triangle");refresh();
     }
     layout("circuit",round?"Split current":"Power grid",
-      (round?"Two gold contacts are locked. ":"")+"Turn tiles clockwise to light every track from IN to OUT. Can you finish on par?",
+      (round?"The two ◆ tiles are locked. ":"")+"Turn tiles clockwise to light every track from IN to OUT. Can you finish on par?",
       BOARDS.length,"⚡  Align one tile",()=>{
         const i=tiles.findIndex((_,j)=>turnsToGoal(j)>0);
         if(i===-1||helped||won)return;
@@ -264,6 +274,7 @@ export function mountTask(task,valid,finish,graphics){
   return ()=>{
     cancel();view.dispose();
     action.removeEventListener("click",trigger);
+    options.removeEventListener("keydown",navigate);
     options.replaceChildren();
   };
 }

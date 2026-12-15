@@ -40,7 +40,7 @@ export function boardView({T,renderer,dispose},kind,panel,options){
     group=new T.Group();stage.add(group);
     const metal=color=>finish(T,new T.MeshStandardMaterial({color,metalness:.46,roughness:.37}),"metal",1,1,.003);
     const flat=color=>new T.MeshBasicMaterial({color,toneMapped:false});
-    const dark=metal(0x334862),brass=metal(0xf6b954),silver=metal(0xadbceb);
+    const dark=metal(0x273a51),brass=metal(0xf6b954),silver=metal(0xadbceb);
     const faceMaps=new Map();
     function enamel(index){
       if(!faceMaps.has(index)){
@@ -78,12 +78,12 @@ export function boardView({T,renderer,dispose},kind,panel,options){
           if(!(mask&(1<<d)))continue;
           const branch=new T.Group();
           body.add(branch);branch.rotation.z=-d*Math.PI/2;
-          add(branch,tape,silver,0,.276,.06);
+          add(branch,tape,dark,0,.276,.06);
           add(branch,strip,wire,0,.276,.108);
         }
         add(body,joint,brass,0,0,.125);
         add(body,new T.CircleGeometry(.08,20),wire,0,0,.13);
-        tile.shine=halo(T,root,0,0,.16,0x14ffe4,1.28,.77);
+        tile.shine=halo(T,root,0,0,.16,0x14ffe4,1.29,.56);
       }else{
         add(body,socket,brass).rotation.x=Math.PI/2;
         add(body,disc,enamel(i),0,0,.07);
@@ -123,7 +123,7 @@ export function boardView({T,renderer,dispose},kind,panel,options){
         shine.visible=s==="found";
       }else if(kind==="build"){
         body.rotation.z=t.angle;
-        t.wire.color.setHex(hot?0xd4ffff:0x7e97bf);
+        t.wire.color.setHex(hot?0x19ffdd:0x7186ad);
         shine.visible=hot;
       }else{
         body.rotation.x=-.089;

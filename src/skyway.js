@@ -1,5 +1,5 @@
 import { createStars } from "./scenery.js?v=7";
-import { finish,halo } from "./surfaces.js?v=7";
+import { finish,halo,contact } from "./surfaces.js?v=7";
 import { chime } from "./challenges.js?v=8";
 import { buildRoute, gateResult, jumpHeight, PER_SECTION } from "./trials.js?v=8";
 
@@ -33,8 +33,10 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
         float stars=smoothstep(.94,1.,random)*(1.-smoothstep(.01,.15,length(fract(uv)-.5)));
         vec3 color=mix(day,dark+stars*.95,night);
         float light=max(0.,dot(r,normalize(vec3(-.24,.058,-1.))));
-        color+=mix(vec3(1.,.73,.26),vec3(.57,.84,1.),night)*
-          (.5*pow(light,60.)+1.6*smoothstep(.993,.9936,light));
+        vec3 glow=mix(vec3(1.,.73,.26),vec3(.57,.84,1.),night);
+        color+=glow*.39*pow(light,60.);
+        vec3 disc=mix(vec3(1.,.7,.28),vec3(.71,.86,1.),night);
+        color=mix(color,disc+smoothstep(-.04,.17,r.y)*.31,smoothstep(.995,.9956,light));
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }`
@@ -103,6 +105,7 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
   batch(new T.CylinderGeometry(1,1,1,7),mat(0xffffff),caps);
   batch(new T.ConeGeometry(1,1,7),mat(0xffffff),spires);
   const clouds=batch(new T.IcosahedronGeometry(1,1),mat(0xfff3df),puffs);
+  const shadow=contact(T,stage,0,.03,0,2.35,1.76,.76);
   const ringGeo=new T.TorusGeometry(1.06,.072,9,42);
   const hoops=createStars(T,stage,count);
   const gates=route.map(({lane,high,distance},i)=>{
@@ -149,6 +152,7 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
     hud.dataset.lane=String(lane);
     if(route[index])cue.textContent=direction(route[index])+(route[index].high?"  ·  HIGH":"");
     $("runPace").textContent=easy?"Cruise":"Sprint";
+    $("runPace").setAttribute("aria-label",easy?"Cruise speed. Switch to Sprint":"Sprint speed. Switch to Cruise");
     $("runPace").setAttribute("aria-pressed",String(easy));
   }
   function direction(gate){
@@ -158,7 +162,13 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
     if(action==="start" || action==="pause"){
       active=action==="start"||!active;refresh();return;
     }
-    if(action==="pace"){easy=!easy;refresh();return;}
+    if(action==="pace"){
+      easy=!easy;
+      if(!active)$("runHelp").textContent=easy
+        ?"Cruise gives you more time to steer and jump."
+        :"Sprint for a faster run. Jump when the button turns gold.";
+      refresh();return;
+    }
     if(action==="left"||action==="right"){
       lane=Math.max(-1,Math.min(1,lane+(action==="right"?1:-1)));
       chime(255,330,.08);
@@ -172,20 +182,22 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
     const speed=(8.3+1.32*Math.floor(index/PER_SECTION))*(easy?.66:1);
     if(active){
       travel+=speed*dt;
-      airborne+=dt;
+      airborne+=dt*(easy?.76:1);
     }
     const lift=jumpHeight(airborne);
     x+=Math.max(-dt*17,Math.min(dt*17,lane*2.5-x));
     const distance=gate.distance-travel;
-    const urgent=gate.high && distance/speed<.78 && active;
+    const urgent=gate.high && distance/speed<(easy?1.06:.78) && active;
     jump.classList.toggle("hot",urgent);
-    if(urgent && airborne>=1){if(jump.textContent!=="↑ Jump now")jump.textContent="↑ Jump now";}
-    else if(jump.textContent!=="↑ Jump")jump.textContent="↑ Jump";
+    const label=urgent && airborne>=1?"↑ Jump now":"↑ Jump";
+    if(jump.textContent!==label)jump.textContent=label;
     const message=direction(gate)+(gate.high?(urgent?"  ·  JUMP NOW":"  ·  HIGH"):"");
     if(message!==cue.textContent)cue.textContent=message;
     if(hud.dataset.lane!==String(lane))hud.dataset.lane=String(lane);
     if(active && distance<=0){
-      const result=gateResult(gate,x,lift);
+      // Give a late jump the first tenth of a second of lift as the
+      // front of the avatar reaches the bar, including on slow touch screens.
+      const result=gateResult(gate,x,jumpHeight(Math.max(.11,airborne)));
       if(result!=="clear"){
         streak=0;misses++;travel=gate.distance-11;airborne=2;active=false;
         $("runHelp").textContent=(result==="lane"?"Missed the ring. Line up with the star.":"Jump when the button glows gold.")+
@@ -210,6 +222,8 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
     }
     const gait=active?Math.sin(elapsed*13.6)*.64:0;
     player.position.set(x,.02,-travel);
+    shadow.position.set(x,.031,-travel);
+    shadow.material.opacity=.72-.18*lift;
     rig.position.y=jumpHeight(airborne)+Math.abs(gait)*.094;
     rig.rotation.z=quiet?0:(x-lane*2.5)*.064;
     limbs.forEach((o,i)=>o.rotation.x=(i===0||i===3?1:-1)*(airborne<1?.75:gait));
