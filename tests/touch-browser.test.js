@@ -101,9 +101,22 @@ test("Touch-only playthrough on the feature branch and verify all story gates", 
     assert.equal(await $(".journal-story").count(),0);
     await $("#journalPanel .panel-close").tap();
     const press=async loc=>loc.tap({timeout:5500});
-    const input=async key=>press($({"a":"[data-run=left]","d":"[data-run=right]","Space":"#runJump","w":"#runStart"}[key]));
+    const coords={};
+    for (const [key,sel] of Object.entries({"a":"[data-run=left]","d":"[data-run=right]","Space":"#runJump","w":"#runStart"})){
+      const b=await $(sel).boundingBox();
+      coords[key]=[b.x+b.width/2,b.y+b.height/2];
+    }
+    const input=async key=>page.touchscreen.tap(...coords[key]);
+    await page.evaluate(()=>{
+      const h=document.getElementById("runHud");
+      new MutationObserver(()=>console.log("Sky mode",h.dataset.state,h.dataset.lane,h.dataset.gate,document.getElementById("runHelp").textContent))
+        .observe(h,{attributes:true,attributeFilter:["data-state","data-lane"]});
+      h.addEventListener("pointerdown",e=>console.log("Sky pointer",e.target.textContent,document.getElementById("runCue").textContent));
+    });
+    page.on("console", m=>{if(m.text().startsWith("Sky"))console.log(m.text());});
     await $("#runHud").waitFor({timeout:4000});
     await snap("phone");
+    console.log("Sky touch",coords);
     await press($("#runPace"));
     await input("w");
     for(let i=0;i<12;i++){
