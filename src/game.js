@@ -2,8 +2,8 @@ import { drawCover } from "./covers.js?v=9";
 import { configureSurfaces, finish, bevel } from "./surfaces.js?v=7";
 import { promenade, nightGlow, poolDetails } from "./town.js?v=7";
 import { showPages, postcard } from "./album.js?v=6";
-import { mountTask, chime } from "./challenges.js?v=8";
-import { skyRun } from "./skyway.js?v=8";
+import { mountTask, chime } from "./challenges.js?v=9";
+import { skyRun } from "./skyway.js?v=9";
 import { createArcade } from "./arcade.js?v=8";
 
 let THREE,animatePool;
@@ -32,6 +32,7 @@ let sharedBoxGeometry;
 let cylinderGeometryCache = new Map();
 let instanceDummy;
 let environmentReady = false;
+let lite = null;
 let trainingArenaCreated = false;
 let trainingArenaRoot = null;
 const worldChunks = new Map();
@@ -326,16 +327,7 @@ function createEnvironment() {
 
   camera.position.set(0, 5.5, 8.5);
   camera.lookAt(0, 1.2, 0);
-  window.addEventListener("resize", onResize, { passive: true });
-  window.addEventListener("blur", clearKeys);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      clearKeys();
-      stopRenderLoop();
-    } else {
-      startRenderLoop();
-    }
-  });
+
 }
 
 function createTrainingGate(gold, stone) {
@@ -886,6 +878,14 @@ function enterTrainingGround() {
   }
   clearKeys();
   trainingMode=true;
+  if(lite){
+    arcade=lite.arena(INNER_OBSTACLES,clearedObstacles,botCleared);
+    $("locationName").textContent="PULSE ARENA · 2D";
+    updateMissionHud();
+    arcade.tick(0);
+    startRenderLoop();
+    return;
+  }
   camera.fov=innerWidth<700?76:63;
   camera.updateProjectionMatrix();
   faceArena();
@@ -902,6 +902,7 @@ function enterTrainingGround() {
 
 function exitArena() {
   trainingMode=false;
+  if(lite){arcade=null;clearKeys();updateMissionHud();return;}
   if(document.pointerLockElement===renderer.domElement) document.exitPointerLock();
   disposeTrainingArena();
   clearKeys();
@@ -918,7 +919,7 @@ function leaveTrainingGround() {
   exitArena();
   restorePractice();
   approachLevel();
-  showToast("RETURNED TO THE CITY");
+  if(!lite)showToast("RETURNED TO THE CITY");
 }
 
 function botCleared(id) {
@@ -927,14 +928,16 @@ function botCleared(id) {
   updateMissionHud();
   if(clearedObstacles.size!==INNER_OBSTACLES.length)return;
   exitArena();
-  player.position.set(0,0,12.5);
-  yaw=0; pitch=.2;
-  syncWorldChunks(true);
+  if(!lite){
+    player.position.set(0,0,12.5);
+    yaw=0; pitch=.2;
+    syncWorldChunks(true);
+  }
   finishLevel("strength",clearedObstacles.size);
 }
 
 function shootAtCrosshair(point=centre) {
-  if(trainingMode && started && !anyPanelOpen())arcade?.fire(point);
+  if(!lite && trainingMode && started && !anyPanelOpen())arcade?.fire(point);
 }
 
 // A replay temporarily runs the chosen challenge with its own task state.
@@ -972,13 +975,13 @@ function updateProgress() {
   const next = LEVELS[completed];
   $("quitPractice").hidden=!practice;
   $("game").classList.toggle("practising",Boolean(practice));
-  if (environmentReady) {
+  if (environmentReady && !lite) {
     scene.getObjectByName("archive-label").visible = completed === 3;
     scene.getObjectByName("strength-gate").visible = completed === 4;
   }
   $("questTitle").textContent = next ? "Level " + levelNumber(completed) + " · " + next.name : "Journey complete";
   $("questDescription").textContent = next
-    ? next.instruction
+    ? (lite?"Select Play to open this challenge in 2D.":next.instruction)
     : "All seven stories are yours. Revisit them in the journal.";
   $("progressBar").setAttribute("data-progress", String(completed * 20));
   $("progressText").textContent = completed + " / 5 LEVELS";
@@ -994,7 +997,7 @@ function approachLevel() {
   if(completed===0){
     $("game").classList.add("running-course");
     $("runHud").hidden=false;
-    $("locationName").textContent="01  /  SKYWAY";
+    $("locationName").textContent=lite?"01  /  SKYWAY · 2D":"01  /  SKYWAY";
     run=skyRun(THREE,renderer,{player,rig:playerRig,limbs:[leftLeg,rightLeg,leftArm,rightArm]},
       stars,bankSector,disposeObjectTree);
     updateProgress();
@@ -1002,6 +1005,12 @@ function approachLevel() {
   }
   $("interactButton").hidden = true;
   $("nearbyHint").hidden = true;
+  if(lite){
+    $("locationName").textContent="2D GAMES";
+    lite.idle();
+    updateProgress();
+    return;
+  }
   const goal = LEVELS[completed]?.location;
   const chapter = chapters.find(c => c.id === goal);
   if (chapter) {
@@ -1038,10 +1047,12 @@ function stopRun(){
   if(!run)return;
   run.dispose();
   run=null;
-  scene.add(player);
-  player.position.set(0,0,12.5);
-  player.rotation.y=yaw=0;
-  pitch=.2;
+  if(!lite){
+    scene.add(player);
+    player.position.set(0,0,12.5);
+    player.rotation.y=yaw=0;
+    pitch=.2;
+  }
   $("game").classList.remove("running-course");
   $("runHud").hidden=true;
 }
@@ -1050,7 +1061,7 @@ function bankSector(section){
   stars=section;
   if(stars===STAR_COUNT){
     stopRun();
-    syncWorldChunks(true);
+    if(!lite)syncWorldChunks(true);
     finishLevel("trail",stars);
   }else saveProgress();
 }
@@ -1459,6 +1470,11 @@ function animate(now = 0) {
 
   const delta = Math.min(clockStep.getDelta(), 0.085);
   if(run){run.tick(delta);return;}
+  if(lite){
+    if(trainingMode)arcade.tick(delta);
+    else {lite.idle();stopRenderLoop();}
+    return;
+  }
   updatePlayer(delta);
   updateCamera(delta);
   if(trainingMode) {
@@ -1490,7 +1506,7 @@ function refreshMenu(){
   const resume=(index===0&&stars>0)||(index===4&&clearedObstacles.size>0);
   setStartButtonLabel((completed===LEVELS.length?"Replay ":resume?"Resume ":"Play ")+gameNames[index]);
   $("menuProgress").textContent=completed+" / "+LEVELS.length+" CLEARED";
-  $("cityButton").hidden=completed===0;
+  $("cityButton").hidden=completed===0||Boolean(lite);
   gameTiles.forEach((tile,i)=>{
     const current=i===completed;
     const locked=i>completed;
@@ -1501,6 +1517,10 @@ function refreshMenu(){
     tile.setAttribute("aria-label",state+" "+gameNames[i]+", level "+(i+1)+(locked?". Clear "+gameNames[i-1]+" to unlock.":""));
     tile.title=locked?"Clear "+gameNames[i-1]+" to unlock":state+" "+gameNames[i];
   });
+}
+
+async function importEngine(){
+  return await import(THREE_MODULE_URL);
 }
 
 async function beginGame(event) {
@@ -1523,25 +1543,43 @@ async function beginGame(event) {
     loadingTicker = window.setInterval(() => {
       const elapsed = performance.now() - startupStartedAt;
       $("loadingElapsed").textContent = (elapsed / 1000).toFixed(1) + "s";
-      if (elapsed > 10000) {
+      if (elapsed > 10000 && !lite) {
         $("loadingDetail").textContent = "Taking longer than the 10-second target on this device or connection. The world is still loading.";
       }
     }, 200);
 
     try {
       if (!environmentReady) {
-        setLoadingStage("Loading the 3D engine", "Downloading the graphics engine from the pinned CDN.", 18);
-        const engineStartedAt = performance.now();
-        const threeModule = await import(THREE_MODULE_URL);
-        engineLoadMs = Math.round(performance.now() - engineStartedAt);
-        initialiseThreeRuntime(threeModule);
-        setLoadingStage("Building the city", "Creating the plaza, chapter pavilions and character.", 54);
-
-        // Give the browser a paint opportunity so loading feedback is visible before scene creation.
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const worldBuildStartedAt = performance.now();
-        createEnvironment();
-        worldBuildMs = Math.round(performance.now() - worldBuildStartedAt);
+        let deadline;
+        try{
+          setLoadingStage("Loading the 3D engine", "Downloading the graphics engine from the pinned CDN.", 18);
+          const engineStartedAt = performance.now();
+          const threeModule = await Promise.race([
+            importEngine(),
+            new Promise((_,reject)=>{deadline=setTimeout(()=>reject(new Error("Engine timed out")),10000);})
+          ]);
+          engineLoadMs = Math.round(performance.now() - engineStartedAt);
+          initialiseThreeRuntime(threeModule);
+          setLoadingStage("Building the city", "Creating the plaza, chapter pavilions and character.", 54);
+  
+          // Give the browser a paint opportunity so loading feedback is visible before scene creation.
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const worldBuildStartedAt = performance.now();
+          createEnvironment();
+          worldBuildMs = Math.round(performance.now() - worldBuildStartedAt);
+        }catch(error){
+          console.warn("Switching to the local 2D games.",error);
+          const {createLiteRenderer}=await import("./lite.js?v=9");
+          renderer?.dispose?.();
+          scene=camera=sky=player=null;
+          renderer=lite=createLiteRenderer();
+          clockStep=lite.clock;
+          $("game").classList.add("lite");
+          $("runHelp").setAttribute("aria-label","2D Skyway");
+          $("liteNotice").hidden=false;
+        }finally{
+          clearTimeout(deadline);
+        }
         environmentReady = true;
         bindControls();
         updateProgress();
@@ -1558,7 +1596,7 @@ async function beginGame(event) {
       clearKeys();
       updateProgress();
       updateMissionHud();
-      if(city)approachLevel();
+      if(city&&!lite)approachLevel();
       else if(index<completed)startPractice(index);
       else playCurrent();
       startRenderLoop();
@@ -1573,7 +1611,7 @@ async function beginGame(event) {
       };
       console.info("[Pranav Experience] interactive startup:", window.__PRANAV_STARTUP__);
 
-      if(city)showToast("Explore the city or choose Play to start your game.");
+      if(city&&!lite)showToast("Explore the city or choose Play to start your game.");
     } catch (error) {
       if(started)returnHome();
       showBootError(error);
@@ -1598,8 +1636,10 @@ function returnHome() {
   restorePractice();
   for (const id of worldChunks.keys()) unloadWorldChunk(id);
   lastStreamPosition = null;
-  scene.fog.near = 48;
-  scene.fog.far = 112;
+  if(!lite){
+    scene.fog.near = 48;
+    scene.fog.far = 112;
+  }
 
   pointerStart = null;
   pointerDragged = false;
@@ -1624,6 +1664,16 @@ function setMovementKey(code, down) {
 }
 
 function bindControls() {
+  window.addEventListener("resize", onResize, { passive: true });
+  window.addEventListener("blur", clearKeys);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      clearKeys();
+      stopRenderLoop();
+    } else {
+      startRenderLoop();
+    }
+  });
   window.addEventListener("keydown", (event) => {
     if(run && !anyPanelOpen() && !event.altKey && !event.ctrlKey && !event.metaKey){
       const action={KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",
@@ -1651,7 +1701,7 @@ function bindControls() {
     }
     if (event.code === "KeyE" && !event.repeat) {
       event.preventDefault();
-      interact();
+      if(lite)playCurrent();else interact();
     }
     if (started && !anyPanelOpen() && (event.code==="Space" || (event.code==="Enter" && trainingMode && event.target.tagName!=="BUTTON"))) {
       event.preventDefault();
@@ -1674,6 +1724,10 @@ function bindControls() {
   const aimAt = event => new THREE.Vector2(event.clientX/innerWidth*2-1,1-event.clientY/innerHeight*2);
   canvas.addEventListener("pointerdown",event=>{
     if(!started || run || anyPanelOpen())return;
+    if(lite){
+      if(trainingMode)arcade.fire(event.clientX,event.clientY);
+      return;
+    }
     if(document.pointerLockElement===canvas){
       firing=true;
       shootAtCrosshair();

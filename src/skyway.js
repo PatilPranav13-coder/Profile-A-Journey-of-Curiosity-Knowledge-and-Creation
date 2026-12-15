@@ -1,15 +1,106 @@
 import { createStars } from "./scenery.js?v=7";
 import { finish,halo,contact } from "./surfaces.js?v=7";
-import { chime } from "./challenges.js?v=8";
+import { chime } from "./challenges.js?v=9";
 import { buildRoute, gateResult, jumpHeight, PER_SECTION } from "./trials.js?v=8";
 
 const $=id=>document.getElementById(id);
 
-// A separate sky bridge uses the existing renderer, avatar and lighting preference.
+// The same controls, timing and reward checks drive both renderers.
 export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
+  const route=buildRoute(),count=route.length;
+  const view=renderer.sky?null:skyView(T,renderer,avatar,route,checkpoint,dispose);
+  let index=checkpoint*PER_SECTION, travel=index*14, lane=0,x=0,elapsed=0,
+    airborne=2,flying=0,streak=0,score=0,active=false,easy=false,misses=0,burst=-1;
+  const hud=$("runHud"),start=$("runStart"),cue=$("runCue"),jump=$("runJump");
+  function refresh(){
+    $("runStage").textContent="SECTOR 0"+(1+Math.floor(index/PER_SECTION))+" / 03";
+    $("runTally").textContent=(index%PER_SECTION)+" / 4 STARS";
+    $("runScore").textContent=score+" PTS  ·  "+streak+" STREAK";
+    start.textContent=active?"Pause":travel>0?"Resume":"Start run";
+    hud.dataset.state=active?"running":"ready";
+    hud.dataset.gate=String(index);
+    hud.dataset.lane=String(lane);
+    if(route[index])cue.textContent=direction(route[index])+(route[index].high?"  ·  HIGH":"");
+    $("runPace").textContent=easy?"Cruise":"Sprint";
+    $("runPace").setAttribute("aria-label",easy?"Cruise speed. Switch to Sprint":"Sprint speed. Switch to Cruise");
+    $("runPace").setAttribute("aria-pressed",String(easy));
+  }
+  function direction(gate){
+    return ["← LEFT","◆ CENTER","RIGHT →"][gate.lane+1];
+  }
+  function act(action){
+    if(action==="start" || action==="pause"){
+      active=action==="start"||!active;refresh();return;
+    }
+    if(action==="pace"){
+      easy=!easy;
+      if(!active)$("runHelp").textContent=easy
+        ?"Cruise gives you more time to steer and jump."
+        :"Sprint for a faster run. Jump when the button turns gold.";
+      refresh();return;
+    }
+    if(action==="left"||action==="right"){
+      lane=Math.max(-1,Math.min(1,lane+(action==="right"?1:-1)));
+      chime(255,330,.08);
+    }
+    if(active && action==="jump" && airborne>=1){airborne=0;chime(330,840,.27);}
+  }
+  function pause(){active=false;refresh();}
+  function tick(dt){
+    elapsed+=dt;
+    const gate=route[index];
+    const speed=(8.3+1.32*Math.floor(index/PER_SECTION))*(easy?.66:1);
+    if(active){
+      travel+=speed*dt;
+      airborne+=dt*(easy?.76:1);
+    }
+    const lift=jumpHeight(airborne);
+    x+=Math.max(-dt*17,Math.min(dt*17,lane*2.5-x));
+    const distance=gate.distance-travel;
+    const urgent=gate.high && distance/speed<(easy?1.06:.78) && active;
+    jump.classList.toggle("hot",urgent);
+    const label=urgent && airborne>=1?"↑ Jump now":"↑ Jump";
+    if(jump.textContent!==label)jump.textContent=label;
+    const message=direction(gate)+(gate.high?(urgent?"  ·  JUMP NOW":"  ·  HIGH"):"");
+    if(message!==cue.textContent)cue.textContent=message;
+    if(hud.dataset.lane!==String(lane))hud.dataset.lane=String(lane);
+    if(active && distance<=0){
+      // Give a late jump the first tenth of a second of lift as the
+      // front of the avatar reaches the bar, including on slow touch screens.
+      const result=gateResult(gate,x,jumpHeight(Math.max(.11,airborne)));
+      if(result!=="clear"){
+        streak=0;misses++;travel=gate.distance-11;airborne=2;active=false;
+        $("runHelp").textContent=(result==="lane"?"Missed the ring. Line up with the star.":"Jump when the button glows gold.")+
+          (misses>=2&&!easy?" Try Cruise for more time.":"");
+        refresh();chime(275,89,.36);
+      }else{
+        streak++;score+=100+20*Math.min(streak-1,6);
+        view?.hide(index);burst=0;flying=x;
+        index++;
+        chime(495+streak*28,1360,.29);
+        if(index%PER_SECTION===0) {
+          const section=index/PER_SECTION;
+          bank(section);
+          if(index===count)return;
+        }
+        refresh();
+      }
+    }
+    if(burst>=0)burst+=dt;
+    const state={index,travel,x,lift,elapsed,burst,active,lane,airborne,flying};
+    if(view)view.draw(state);
+    else renderer.sky(route,state);
+    if(burst>=.56)burst=-1;
+  }
+  $("runHelp").textContent="Catch the gold stars. Change lanes and jump over gold bars.";
+  refresh();
+  return {act,pause,tick,dispose(){view?.dispose();}};
+}
+
+function skyView(T,renderer,avatar,route,checkpoint,dispose){
+  const quiet=matchMedia("(prefers-reduced-motion: reduce)").matches;
   const {player,rig,limbs}=avatar;
   const stage=new T.Scene(), camera=new T.PerspectiveCamera(57,1,.08,200);
-  const route=buildRoute();
   const count=route.length, length=route[count-1].distance+24;
   const ambient=new T.HemisphereLight(0xfff4da,0x94a6ed,2.4);
   const sun=new T.DirectionalLight(0xffd6a0,2.35);
@@ -138,84 +229,7 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
     const m=add(sparkGeo,i%2?gold:aqua,0,0,0);
     m.visible=false;sparks.push(m);
   }
-  let index=checkpoint*PER_SECTION, travel=index*14, lane=0,x=0,elapsed=0,
-    airborne=2,flying=0,streak=0,score=0,active=false,easy=false,misses=0,burst=-1;
-  const quiet=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const hud=$("runHud"),start=$("runStart"),cue=$("runCue"),jump=$("runJump");
-  function refresh(){
-    $("runStage").textContent="SECTOR 0"+(1+Math.floor(index/PER_SECTION))+" / 03";
-    $("runTally").textContent=(index%PER_SECTION)+" / 4 STARS";
-    $("runScore").textContent=score+" PTS  ·  "+streak+" STREAK";
-    start.textContent=active?"Pause":travel>0?"Resume":"Start run";
-    hud.dataset.state=active?"running":"ready";
-    hud.dataset.gate=String(index);
-    hud.dataset.lane=String(lane);
-    if(route[index])cue.textContent=direction(route[index])+(route[index].high?"  ·  HIGH":"");
-    $("runPace").textContent=easy?"Cruise":"Sprint";
-    $("runPace").setAttribute("aria-label",easy?"Cruise speed. Switch to Sprint":"Sprint speed. Switch to Cruise");
-    $("runPace").setAttribute("aria-pressed",String(easy));
-  }
-  function direction(gate){
-    return ["← LEFT","◆ CENTER","RIGHT →"][gate.lane+1];
-  }
-  function act(action){
-    if(action==="start" || action==="pause"){
-      active=action==="start"||!active;refresh();return;
-    }
-    if(action==="pace"){
-      easy=!easy;
-      if(!active)$("runHelp").textContent=easy
-        ?"Cruise gives you more time to steer and jump."
-        :"Sprint for a faster run. Jump when the button turns gold.";
-      refresh();return;
-    }
-    if(action==="left"||action==="right"){
-      lane=Math.max(-1,Math.min(1,lane+(action==="right"?1:-1)));
-      chime(255,330,.08);
-    }
-    if(active && action==="jump" && airborne>=1){airborne=0;chime(330,840,.27);}
-  }
-  function pause(){active=false;refresh();}
-  function tick(dt){
-    elapsed+=dt;
-    const gate=route[index];
-    const speed=(8.3+1.32*Math.floor(index/PER_SECTION))*(easy?.66:1);
-    if(active){
-      travel+=speed*dt;
-      airborne+=dt*(easy?.76:1);
-    }
-    const lift=jumpHeight(airborne);
-    x+=Math.max(-dt*17,Math.min(dt*17,lane*2.5-x));
-    const distance=gate.distance-travel;
-    const urgent=gate.high && distance/speed<(easy?1.06:.78) && active;
-    jump.classList.toggle("hot",urgent);
-    const label=urgent && airborne>=1?"↑ Jump now":"↑ Jump";
-    if(jump.textContent!==label)jump.textContent=label;
-    const message=direction(gate)+(gate.high?(urgent?"  ·  JUMP NOW":"  ·  HIGH"):"");
-    if(message!==cue.textContent)cue.textContent=message;
-    if(hud.dataset.lane!==String(lane))hud.dataset.lane=String(lane);
-    if(active && distance<=0){
-      // Give a late jump the first tenth of a second of lift as the
-      // front of the avatar reaches the bar, including on slow touch screens.
-      const result=gateResult(gate,x,jumpHeight(Math.max(.11,airborne)));
-      if(result!=="clear"){
-        streak=0;misses++;travel=gate.distance-11;airborne=2;active=false;
-        $("runHelp").textContent=(result==="lane"?"Missed the ring. Line up with the star.":"Jump when the button glows gold.")+
-          (misses>=2&&!easy?" Try Cruise for more time.":"");
-        refresh();chime(275,89,.36);
-      }else{
-        streak++;score+=100+20*Math.min(streak-1,6);
-        gates[index].visible=false;burst=0;flying=x;
-        index++;
-        chime(495+streak*28,1360,.29);
-        if(index%PER_SECTION===0) {
-          const section=index/PER_SECTION;
-          bank(section);
-          if(index===count)return;
-        }
-        refresh();
-      }
-    }
+  function draw({index,travel,x,lift,elapsed,burst,active,lane,airborne,flying}){
     for(let i=index;i<gates.length;i++){
       gates[i].visible=route[i].distance-travel<69;
       hoops[i].rotation.y=quiet?0:Math.sin(elapsed*2.8+i)*.57;
@@ -228,13 +242,13 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
     rig.rotation.z=quiet?0:(x-lane*2.5)*.064;
     limbs.forEach((o,i)=>o.rotation.x=(i===0||i===3?1:-1)*(airborne<1?.75:gait));
     if(burst>=0){
-      burst+=dt;
+
       sparks.forEach((o,i)=>{
         const angle=i*2.4;o.visible=burst<.56 && !quiet;
         o.position.set(flying+Math.cos(angle)*burst*5,1.7+Math.sin(angle)*burst*5,-travel-burst*2);
         o.scale.setScalar(Math.max(0,1-burst*1.77));
       });
-      if(burst>=.56)burst=-1;
+
     }
     const aspect=innerWidth/innerHeight;
     if(camera.aspect!==aspect){
@@ -251,9 +265,7 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
     clouds.material.color.setHex(night?0x777cab:0xfff3df);
     renderer.render(stage,camera);
   }
-  $("runHelp").textContent="Catch the gold stars. Change lanes and jump over gold bars.";
-  refresh();
-  return {act,pause,tick,dispose(){
+  return {draw,hide(i){gates[i].visible=false;},dispose(){
     player.removeFromParent();rig.position.y=rig.rotation.z=0;
     limbs.forEach(o=>o.rotation.x=0);
     dispose(stage);

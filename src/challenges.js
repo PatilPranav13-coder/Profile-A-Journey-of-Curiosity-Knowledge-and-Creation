@@ -34,7 +34,9 @@ export function mountTask(task,valid,finish,graphics){
   const options=$("taskOptions"),hint=$("puzzleFeedback"),stats=$("taskStats"),action=$("taskAction");
   const kind=task.id,results=[];
   panel.dataset.kind=kind;
-  const view=boardView(graphics,kind,panel,options);
+  const view=graphics.renderer.board
+    ?graphics.renderer.board(kind,panel,options)
+    :boardView(graphics,kind,panel,options);
   const pending=new Set();
   let round=0,act=null;
   function after(ms,fn){

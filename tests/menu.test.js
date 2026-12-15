@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { LEVELS, normaliseProgress } from "../src/progress.js";
+import { LEVELS } from "../src/progress.js";
 
 test("the opening page lists one game per sequential level before WebGL starts",async()=>{
   const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
