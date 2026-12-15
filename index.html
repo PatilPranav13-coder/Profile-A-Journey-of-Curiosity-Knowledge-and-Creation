@@ -9,7 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <title>The Pranav Experience — A Journey of Curiosity</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-  <link rel="stylesheet" href="./styles.css?v=8">
+  <link rel="stylesheet" href="./styles.css?v=9">
 </head>
 <body>
   <main id="app">
@@ -21,13 +21,15 @@
         <span class="nav-note">AN INTERACTIVE PERSONAL STORY</span>
         <button class="theme-toggle icon-button" type="button" aria-label="Switch theme">☾</button>
       </nav>
+      <div class="intro-hero">
+      <img class="portrait" src="./pranav.jpg" alt="Pranav Patil" width="320" height="320">
       <div class="intro-content">
         <div class="eyebrow"><span class="eyebrow-line"></span> PUNE, INDIA <span class="eyebrow-dot">•</span> A DIGITAL EXPLORATION</div>
-        <h1>A journey of<br><em>curiosity,</em> knowledge<br>and creation.</h1>
-        <p class="intro-copy">Every interest begins with a question. Every project begins with an idea. Explore my city, complete five challenges and unlock the stories behind my work.</p>
+        <h1>A journey of <em>curiosity,</em> knowledge and creation.</h1>
+        <p class="intro-copy">Play five games to unlock seven stories about me. Finish each level to open the next.</p>
         <div class="intro-actions">
-          <button id="startButton" class="button button-primary">Enter the experience <span aria-hidden="true">↗</span></button>
-          <span class="intro-meta">5 LEVELS · 7 STORIES</span>
+          <button id="startButton" class="button button-primary">Play Skyway <span aria-hidden="true">▶</span></button>
+          <button type="button" id="cityButton" class="city-link" hidden>Explore city</button>
         </div>
       </div>
       <div class="intro-art" aria-hidden="true">
@@ -39,13 +41,47 @@
         <div class="art-glow"></div>
         <div class="art-caption">01 / THE BEGINNING</div>
       </div>
-      <footer class="intro-footer"><span>DESIGNED AS A JOURNEY, NOT A RÉSUMÉ</span><span>SCROLL LESS. EXPLORE MORE. <b>↗</b></span></footer>
+      </div>
+      <section id="levelMenu" aria-labelledby="gameListTitle">
+        <div class="menu-heading">
+          <h2 id="gameListTitle">Choose a game</h2>
+          <span id="menuProgress">0 / 5 CLEARED</span>
+        </div>
+        <div class="game-list">
+          <button type="button" data-level="0" class="level-tile">
+            <canvas width="360" height="180" aria-hidden="true"></canvas>
+            <span class="tile-body"><span class="tile-index">01</span><strong>Skyway</strong><small>Run and jump</small></span>
+            <span class="tile-action">Play</span>
+          </button>
+          <button type="button" data-level="1" class="level-tile" disabled>
+            <canvas width="360" height="180" aria-hidden="true"></canvas>
+            <span class="tile-body"><span class="tile-index">02</span><strong>Orbit Match</strong><small>Find the pairs</small></span>
+            <span class="tile-action">Locked</span>
+          </button>
+          <button type="button" data-level="2" class="level-tile" disabled>
+            <canvas width="360" height="180" aria-hidden="true"></canvas>
+            <span class="tile-body"><span class="tile-index">03</span><strong>Power Grid</strong><small>Connect the tiles</small></span>
+            <span class="tile-action">Locked</span>
+          </button>
+          <button type="button" data-level="3" class="level-tile" disabled>
+            <canvas width="360" height="180" aria-hidden="true"></canvas>
+            <span class="tile-body"><span class="tile-index">04</span><strong>Echo Chamber</strong><small>Repeat the notes</small></span>
+            <span class="tile-action">Locked</span>
+          </button>
+          <button type="button" data-level="4" class="level-tile" disabled>
+            <canvas width="360" height="180" aria-hidden="true"></canvas>
+            <span class="tile-body"><span class="tile-index">05</span><strong>Pulse Arena</strong><small>Beat four waves</small></span>
+            <span class="tile-action">Locked</span>
+          </button>
+        </div>
+      </section>
+      <noscript>Turn on JavaScript in your browser to play the games.</noscript>
     </section>
 
     <section id="game" class="game-screen" aria-label="Interactive 3D game" hidden>
       <div id="scene" class="scene"></div>
       <header class="game-topbar">
-        <a class="game-brand" href="#" id="homeButton"><span class="brand-mark">P.</span><span>THE PRANAV EXPERIENCE</span></a>
+        <a class="game-brand" href="#" id="homeButton" aria-label="Back to games"><span class="brand-mark">P.</span><span>Games</span></a>
         <div class="world-label"><span class="live-dot"></span><span id="locationName">THE CITY OF CURIOSITY</span></div>
         <div class="toolbar"><button class="icon-button" id="soundButton" aria-label="Game sound" aria-pressed="false">♪ Off</button><button class="theme-toggle icon-button" type="button" aria-label="Switch theme">☾</button>
         <button class="icon-button" id="journalButton" aria-label="Open journal" title="Journal">☷</button></div>
@@ -131,6 +167,7 @@
     </section>
 
     <section id="puzzlePanel" hidden aria-modal="true" role="dialog" aria-labelledby="puzzleTitle">
+      <button id="puzzleHome" type="button">Games</button>
       <button class="exit-trial" data-close="true" aria-label="Close puzzle">×</button>
       <article class="trial">
         <header>
@@ -172,6 +209,6 @@
     </div>
     <div id="errorMessage" class="error-message" hidden> The 3D world could not be loaded. Check your internet connection, confirm WebGL is enabled, and refresh the page.</div>
   </main>
-  <script type="module" src="./src/game.js?v=8"></script>
+  <script type="module" src="./src/game.js?v=9"></script>
 </body>
 </html>

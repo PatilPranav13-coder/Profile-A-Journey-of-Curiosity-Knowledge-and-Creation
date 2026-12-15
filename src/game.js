@@ -1,3 +1,4 @@
+import { drawCover } from "./covers.js?v=9";
 import { configureSurfaces, finish, bevel } from "./surfaces.js?v=7";
 import { promenade, nightGlow, poolDetails } from "./town.js?v=7";
 import { showPages, postcard } from "./album.js?v=6";
@@ -937,15 +938,23 @@ function shootAtCrosshair(point=centre) {
 }
 
 // A replay temporarily runs the chosen challenge with its own task state.
+// A launch always uses the current task or a temporary, already cleared one.
+// The city still offers the same challenges at the appropriate landmarks.
+function playCurrent(){
+  if(!started || anyPanelOpen() || trainingMode)return;
+  if(completed===LEVELS.length){openJournal();return;}
+  approachLevel();
+  if(completed===4)enterTrainingGround();
+  else if(completed>0)openTask();
+}
+
 function startPractice(index){
   if(trainingMode || index<0 || index>=completed || practice)return;
   practice={completed,stars,clearedObstacles};
   completed=index;stars=index?STAR_COUNT:0;
   clearedObstacles=new Set();
   closePanels();
-  approachLevel();
-  if(index===4) enterTrainingGround();
-  else showToast("PRACTICE  ·  PROGRESS IS SAFE");
+  playCurrent();
 }
 
 function restorePractice(){
@@ -974,7 +983,7 @@ function updateProgress() {
   $("progressBar").setAttribute("data-progress", String(completed * 20));
   $("progressText").textContent = completed + " / 5 LEVELS";
   $("progressPercent").textContent = completed * 20 + "%";
-  $("guideButton").textContent = next ? "Return to level path" : "Read all stories";
+  $("guideButton").textContent = next ? "Play " + gameNames[completed] : "Read all stories";
 }
 
 // Put the player at the approach, facing the task. The challenge itself is never skipped.
@@ -1064,10 +1073,7 @@ function continueStory() {
   if (next) return openChapter(next, true);
   const guide = rewardMode && completed < LEVELS.length;
   closePanels();
-  if (guide) {
-    approachLevel();
-    showToast("LEVEL " + levelNumber(completed) + " · WALK FORWARD TO BEGIN");
-  }
+  if (guide) playCurrent();
 }
 
 function createProjectCards(container) {
@@ -1127,7 +1133,7 @@ function openChapter(id, reward = false) {
   const index = LEVELS.findIndex(level => level.chapters.includes(id));
   $("panelIndex").textContent = "LEVEL " + levelNumber(index) + (reward ? " CLEARED" : " · JOURNAL");
   $("continueButton").textContent = nextStory() ? "Next story →" :
-    (reward && completed < LEVELS.length ? "Start level " + levelNumber(completed) + " →" : "Continue exploring");
+    (reward && completed < LEVELS.length ? "Play " + gameNames[completed] + " →" : "Continue exploring");
   $("panelCategory").textContent = chapter.category;
   $("panelTitle").textContent = chapter.title;
   $("panelFootnote").textContent = chapter.footnote || "A CHAPTER IN AN ONGOING JOURNEY";
@@ -1146,7 +1152,6 @@ function openChapter(id, reward = false) {
 function openTask() {
   if (!started || trainingMode || anyPanelOpen() || completed < 1 || completed > 3) return;
   const task = LEVELS[completed];
-  if (closestInteraction()?.id !== task.location) return;
   clearKeys();
   stopRenderLoop();
   const session = ++taskSession;
@@ -1477,7 +1482,33 @@ function setStartButtonLabel(label) {
   }
 }
 
-async function beginGame() {
+const gameTiles=Array.from(document.querySelectorAll("[data-level]"));
+const gameNames=gameTiles.map(tile=>tile.querySelector("strong").textContent);
+
+function refreshMenu(){
+  const index=completed===LEVELS.length?0:completed;
+  const resume=(index===0&&stars>0)||(index===4&&clearedObstacles.size>0);
+  setStartButtonLabel((completed===LEVELS.length?"Replay ":resume?"Resume ":"Play ")+gameNames[index]);
+  $("menuProgress").textContent=completed+" / "+LEVELS.length+" CLEARED";
+  $("cityButton").hidden=completed===0;
+  gameTiles.forEach((tile,i)=>{
+    const current=i===completed;
+    const locked=i>completed;
+    const state=locked?"Locked":current?"Play":"Replay";
+    tile.disabled=locked;
+    tile.setAttribute("aria-current",String(current));
+    tile.querySelector(".tile-action").textContent=state;
+    tile.setAttribute("aria-label",state+" "+gameNames[i]+", level "+(i+1)+(locked?". Clear "+gameNames[i-1]+" to unlock.":""));
+    tile.title=locked?"Clear "+gameNames[i-1]+" to unlock":state+" "+gameNames[i];
+  });
+}
+
+async function beginGame(event) {
+  const source=event?.currentTarget;
+  const city=source===$("cityButton");
+  const index=source?.hasAttribute("data-level")?Number(source.dataset.level):
+    completed===LEVELS.length?0:completed;
+  if(!Number.isInteger(index)||index<0||index>completed||!LEVELS[index]||started)return;
   if (startupPromise) return startupPromise;
 
   startupPromise = (async () => {
@@ -1520,7 +1551,6 @@ async function beginGame() {
       setLoadingStage("Almost ready", "Opening your world…", 94);
       await new Promise(resolve => requestAnimationFrame(resolve));
 
-      approachLevel();
       started = true;
       $("intro").hidden = true;
       $("game").hidden = false;
@@ -1528,6 +1558,9 @@ async function beginGame() {
       clearKeys();
       updateProgress();
       updateMissionHud();
+      if(city)approachLevel();
+      else if(index<completed)startPractice(index);
+      else playCurrent();
       startRenderLoop();
 
       const elapsed = performance.now() - startupAt;
@@ -1540,15 +1573,16 @@ async function beginGame() {
       };
       console.info("[Pranav Experience] interactive startup:", window.__PRANAV_STARTUP__);
 
-      showToast(completed < 5 ? "LEVEL " + levelNumber(completed) + " · " + LEVELS[completed].name.toUpperCase() : "ALL FIVE LEVELS COMPLETE");
+      if(city)showToast("Explore the city or choose Play to start your game.");
     } catch (error) {
+      if(started)returnHome();
       showBootError(error);
     } finally {
       window.clearInterval(loadingTicker);
       loadingTicker = 0;
       startupPromise = null;
       $("startButton").disabled = false;
-      setStartButtonLabel(started ? "Enter the experience" : "Try again");
+      if(!started)refreshMenu();
     }
   })();
 
@@ -1577,7 +1611,9 @@ function returnHome() {
   $("missionExitButton").hidden = true;
   clearKeys();
   $("game").hidden = true;
+  refreshMenu();
   $("intro").hidden = false;
+  $("startButton").focus({preventScroll:true});
   $("interactButton").hidden = true;
   $("nearbyHint").hidden = true;
 }
@@ -1726,11 +1762,11 @@ function bindControls() {
     event.preventDefault();
     returnHome();
   });
+  $("puzzleHome").addEventListener("click",returnHome);
   $("interactButton").addEventListener("click", interact);
   $("guideButton").addEventListener("click", () => {
     if (anyPanelOpen() || trainingMode || !started) return;
-    if (completed === LEVELS.length) openJournal();
-    else approachLevel();
+    playCurrent();
   });
   $("journalButton").addEventListener("click", openJournal);
 
@@ -1789,8 +1825,14 @@ function boot() {
   clearedObstacles = saved.clearedObstacles || new Set();
   trainingMode = false;
 
-  // This click handler is the only path that downloads Three.js or creates WebGL.
+  // Only a deliberate game or city launch can request WebGL.
   $("startButton").addEventListener("click", beginGame);
+  $("cityButton").addEventListener("click",beginGame);
+  gameTiles.forEach((tile,index)=>{
+    tile.addEventListener("click",beginGame);
+    drawCover(tile.querySelector("canvas"),index);
+  });
+  refreshMenu();
   updateProgress();
   setLoadingStage("Preparing your world", "The 3D engine will load when you enter.", 0);
 }

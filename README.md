@@ -3,6 +3,10 @@
 
 Explore a 3D city, solve five challenges in sequence and unlock seven stories about Pranav Patil.
 
+[Open the games](https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosity-Knowledge-and-Creation/)
+
+Choose **Play** on the opening page to jump straight into the current game. The five covers show which challenges are available. **Replay** opens any cleared game without changing your saved progress. The **Games** button returns to this menu. After the first level you can also choose **Explore city** to walk around and visit locations.
+
 ### Level guide
 
 | Level | Task | Stories earned |
