@@ -97,8 +97,9 @@ The later waves anticipate movement, so change direction after a warning. A brok
 The game generates its own texture maps on demand for the plaza, foliage, explorer and arena. Larger devices use bump mapping. Compact devices share the same color textures with less filtering and no bump pass. The texture cache belongs to the renderer, so unloading a pavilion or removing a bot keeps reusable maps available. Path lamps, plants and the arena skyline use instancing. Night mode lights the windows and lamps.
 
 ### Startup-performance architecture (v0.5.0)
-- The opening page does not import Three.js or create a WebGL context.
-- Three.js 0.187.0 is dynamically imported only after the visitor selects **Enter the experience**.
+- The opening page does not create a WebGL context while the initial HTML and JavaScript are loading.
+- On a fresh visit, the experience automatically opens Level 1 after app boot; returning visitors resume an unread unlocked story or the next available game.
+- Three.js 0.187.0 is dynamically imported after app boot, with a timeout fallback to the local 2D renderer.
 - The city is generated on demand after that click; the loading overlay reports real startup stages and elapsed time.
 - Level 05's training arena and robot waves are created only when the player enters that mission.
 - Repeated city buildings, windows, trees and colonnade pieces use `InstancedMesh`; shared box/cylinder geometries reduce geometry allocation.
