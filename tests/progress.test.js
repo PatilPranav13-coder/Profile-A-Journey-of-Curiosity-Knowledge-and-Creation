@@ -6,7 +6,7 @@ import {
   normaliseProgress, parseProgressPayload, canOpenChapter, canEnterTrainingGround
 } from "../src/progress.js";
 
-import {CIRCUIT, BOARDS, scramble, rotateTile, traceCircuit, buildRoute, jumpHeight, gateResult, validGrid} from "../src/trials.js";
+import {CIRCUIT, BOARDS, scramble, rotateTile, traceCircuit, buildRoute, jumpHeight, gateResult, validGrid, skywayActiveState} from "../src/trials.js";
 const tasks = LEVELS.map(l => l.id);
 const solutions = [3, [3,6], BOARDS.map(b=>b.target), {choice:"integrity",rounds:[3,4,5]}, INNER_OBSTACLE_IDS.length];
 const wrong = [2, 1, 3, "speed", 19];
@@ -141,4 +141,12 @@ test("incomplete rounds cannot unlock the next level",()=>{
     [3,[{rounds:[3,4],choice:"integrity"},{rounds:[3,4,5],choice:"speed"},"integrity"]]]){
     for(const value of results)assert.equal(advance(index,tasks[index],value),index);
   }
+});
+
+test("Skyway start and pause commands are idempotent", () => {
+  assert.equal(skywayActiveState(false, "start"), true);
+  assert.equal(skywayActiveState(true, "start"), true);
+  assert.equal(skywayActiveState(true, "pause"), false);
+  assert.equal(skywayActiveState(false, "pause"), false);
+  assert.equal(skywayActiveState(false, "left"), false);
 });

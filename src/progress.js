@@ -1,5 +1,5 @@
 import {chapters} from "./content.js";
-import {completedTrial, SECTIONS} from "./trials.js?v=8";
+import {completedTrial, SECTIONS} from "./trials.js?v=9";
 export const MAX_PROGRESS_PAYLOAD_LENGTH = 8192;
 export const LEVELS = [
   { id: "trail", name: "The Beginning", game: "Skyway", location: "beginning", chapters: ["beginning"],

@@ -1,10 +1,10 @@
-import { makeTrackers } from "./tracker.js?v=11";
+import { makeTrackers } from "./tracker.js?v=12";
 import { drawCover } from "./covers.js?v=9";
 import { configureSurfaces, finish, bevel } from "./surfaces.js?v=7";
 import { promenade, nightGlow, poolDetails } from "./town.js?v=7";
 import { showPages, postcard } from "./album.js?v=10";
-import { mountTask, chime } from "./challenges.js?v=9";
-import { skyRun } from "./skyway.js?v=9";
+import { mountTask, chime } from "./challenges.js?v=10";
+import { skyRun } from "./skyway.js?v=10";
 import { createArcade } from "./arcade.js?v=8";
 
 let THREE,animatePool;
@@ -13,7 +13,7 @@ import { chapters, projects } from "./content.js";
 import {
   LEVELS, STAR_COUNT, INNER_OBSTACLES, advance,
   parseProgressPayload, normaliseProgress, canOpenChapter, canEnterTrainingGround, pageKey
-} from "./progress.js?v=11";
+} from "./progress.js?v=12";
 import { createSky, detailPavilion, dressExplorer } from "./scenery.js?v=7";
 import { shouldRunRenderLoop } from "./runtime.js";
 import { getTrustedProjectUrl } from "./security.js";
@@ -877,6 +877,11 @@ function faceArena(){
 
 function enterTrainingGround() {
   if (trainingMode || !started || anyPanelOpen()) return;
+  const unreadStory = pendingStory();
+  if (unreadStory) {
+    openChapter(unreadStory, true, false);
+    return;
+  }
   if (!canEnterTrainingGround(completed)) {
     showToast("Complete the Archive reflection before entering Level 05.");
     return;
@@ -1204,6 +1209,11 @@ function readFromMenu(index){
 
 function openTask() {
   if (!started || trainingMode || anyPanelOpen() || completed < 1 || completed > 3) return;
+  const unreadStory = pendingStory();
+  if (unreadStory) {
+    openChapter(unreadStory, true, false);
+    return;
+  }
   const task = LEVELS[completed];
   clearKeys();
   stopRenderLoop();
@@ -1882,7 +1892,7 @@ function bindControls() {
     });
     button.addEventListener("click",e=>{ if(e.detail===0)act(); });
   });
-  $("endRun").addEventListener("click",()=>{restorePractice();closePanels();});
+  $("endRun").addEventListener("click",returnHome);
   $("quitPractice").addEventListener("click",()=>{
     if(trainingMode)leaveTrainingGround();
     else {restorePractice();closePanels();}

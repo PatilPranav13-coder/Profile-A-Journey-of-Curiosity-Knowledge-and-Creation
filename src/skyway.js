@@ -1,7 +1,7 @@
 import { createStars } from "./scenery.js?v=7";
 import { finish,halo,contact } from "./surfaces.js?v=7";
 import { chime } from "./challenges.js?v=9";
-import { buildRoute, gateResult, jumpHeight, PER_SECTION } from "./trials.js?v=8";
+import { buildRoute, gateResult, jumpHeight, PER_SECTION, skywayActiveState } from "./trials.js?v=9";
 
 const $=id=>document.getElementById(id);
 
@@ -17,6 +17,7 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
     $("runTally").textContent=(index%PER_SECTION)+" / 4 STARS";
     $("runScore").textContent=score+" PTS  ·  "+streak+" STREAK";
     start.textContent=active?"Pause":travel>0?"Resume":"Start run";
+    start.dataset.run=active?"pause":"start";
     hud.dataset.state=active?"running":"ready";
     hud.dataset.gate=String(index);
     hud.dataset.lane=String(lane);
@@ -30,7 +31,7 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
   }
   function act(action){
     if(action==="start" || action==="pause"){
-      active=action==="start"||!active;refresh();return;
+      active=skywayActiveState(active,action);refresh();return;
     }
     if(action==="pace"){
       easy=!easy;
