@@ -74,6 +74,6 @@ test("Start Journey always begins at Level 1 and saved progress has a separate r
 test("winning a level offers a button naming the next level's game", async () => {
   const game = await read("../src/game.js");
   assert.match(game, /openChapter\(level\.chapters\[0\], !replay, !replay\)/);
-  assert.match(game, /Start Level \+"\+\(completed\+1\)\+\": \+"\+gameNames\[completed\]/);
+  assert.match(game, /"Start Level "\+\(completed\+1\)\+": "\+gameNames\[completed\]/);
   assert.match(game, /if \(guide\) playCurrent\(\)/);
 });
