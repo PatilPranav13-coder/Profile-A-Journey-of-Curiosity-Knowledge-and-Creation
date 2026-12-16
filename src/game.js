@@ -950,6 +950,11 @@ function shootAtCrosshair(point=centre) {
 // The city still offers the same challenges at the appropriate landmarks.
 function playCurrent(){
   if(!started || anyPanelOpen() || trainingMode)return;
+  const unreadStory = pendingStory();
+  if (unreadStory) {
+    openChapter(unreadStory, true, false);
+    return;
+  }
   activeJourneyLevel = Math.min(completed, LEVELS.length - 1);
   if(completed===LEVELS.length){openJournal();return;}
   approachLevel();
@@ -1191,8 +1196,9 @@ function openChapter(id, reward=false, justCleared=false) {
 
 function readFromMenu(index){
   const level=LEVELS[index];
-  if(started || startupPromise || anyPanelOpen() || !level || !canOpenChapter(level.chapters[0],completed))return;
-  menuFocus=document.activeElement;
+  if(startupPromise || anyPanelOpen() || trainingMode || !level ||
+      !canOpenChapter(level.chapters[0],earned()))return;
+  if(!started)menuFocus=document.activeElement;
   openChapter(level.chapters[0]);
 }
 
