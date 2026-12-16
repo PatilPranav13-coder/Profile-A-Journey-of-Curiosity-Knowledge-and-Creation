@@ -114,3 +114,11 @@ The game generates its own texture maps on demand for the plaza, foliage, explor
 - Unloaded chunk objects are removed from the scene and their owned geometries, materials and canvas textures are disposed. Shared geometry caches are retained.
 - Level 05 is a separate region. Its arena is created on entry; city chunks are removed while the mission is active, then the arena is disposed on exit.
 - Current runtime visibility can be inspected through `window.__PRANAV_STREAMING__`. It reports active chunk counts and the current region.
+
+
+### Persistent level timeline (v0.12.0)
+- A single vertical five-level rail remains visible while the visitor plays a game or reads its unlocked story.
+- The portrait marker starts on Level 1 and tracks the active game/story checkpoint, not merely the next unlocked level.
+- Each level follows the same sequence: complete its game, read all stories assigned to it, then enter the next game.
+- Returning visitors resume an unread story before advancing to the next game.
+- The five game levels are Skyway, Orbit Match, Power Grid, Echo Chamber and Pulse Arena; together they unlock seven stories.
