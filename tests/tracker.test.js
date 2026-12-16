@@ -8,12 +8,21 @@ import { LEVELS, INNER_OBSTACLE_IDS, canOpenChapter, normaliseProgress,
 const tasks = LEVELS.map(level => level.id);
 const pages = chapters.flatMap(c => c.paragraphs.map((_, i) => pageKey(c.id, i)));
 
-test("the game covers match the names and numbers in the journal", async () => {
+test("the global timeline lists every game level and is shared outside the game panels", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const tracker = await readFile(new URL("../src/tracker.js", import.meta.url), "utf8");
+  assert.ok(html.indexOf('<aside id="journeyRail"') < html.indexOf('<main id="app">'));
+  assert.ok(html.includes('id="menuTrack"'));
+  assert.ok(!html.includes('id="storyTrack"'));
+  assert.ok(!html.includes('id="journalTrack"'));
+  assert.match(tracker, /LEVELS\.map\(\(level, index\) =>/);
+  assert.match(tracker, /photo\.src = "\.\/pranav\.jpg"/);
   for (const [i, level] of LEVELS.entries()) {
-    assert.ok(html.includes('class="tile-index">Level '+(i+1)+'</span><strong>'+level.name+'</strong>'));
+    assert.ok(level.game, "Level " + (i + 1) + " must have a named game");
+    assert.ok(level.chapters.length > 0, "Level " + (i + 1) + " must unlock at least one story");
   }
-  assert.equal(LEVELS[0].name, "The Beginning");
+  assert.deepEqual(LEVELS.map(level => level.game),
+    ["Skyway", "Orbit Match", "Power Grid", "Echo Chamber", "Pulse Arena"]);
 });
 
 test("invalid counts cannot open a chapter or advance reading progress", () => {
@@ -51,4 +60,23 @@ test("previous wins stay unlocked and revisits never double-count a story", () =
   assert.equal(progress().read,2);
   assert.deepEqual(progress().levels[1],{seen:8,total:8,finished:true});
   assert.equal(canOpenChapter("research",completed),false);
+});
+
+test("the progression remains game first, then all stories assigned to that level", () => {
+  assert.deepEqual(LEVELS.map(level => level.chapters), [
+    ["beginning"],
+    ["academy", "curiosity"],
+    ["research"],
+    ["heritage", "values"],
+    ["future"]
+  ]);
+  for (const level of LEVELS) {
+    for (const id of level.chapters) assert.ok(chapters.some(chapter => chapter.id === id));
+  }
+});
+
+test("the game controller guards next-level launch until unlocked stories are read", async () => {
+  const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
+  assert.match(game, /const unreadStory = pendingStory\(\);[\s\S]{0,160}openChapter\(unreadStory, true, false\)/);
+  assert.match(game, /function readFromMenu\(index\)[\s\S]{0,260}if\(!started\)menuFocus=document\.activeElement;[\s\S]{0,120}openChapter\(level\.chapters\[0\]\)/);
 });
