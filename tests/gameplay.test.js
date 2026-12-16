@@ -32,8 +32,9 @@ test("the changed game modules use fresh cache keys together", async () => {
   const skyway = await read("../src/skyway.js");
   const challenges = await read("../src/challenges.js");
   const progress = await read("../src/progress.js");
-  assert.match(html, /src\/game\.js\?v=15/);
+  assert.match(html, /src\/game\.js\?v=16/);
   assert.match(game, /tracker\.js\?v=13/);
+  assert.match(game, /journey-session\.js\?v=1/);
   assert.match(game, /challenges\.js\?v=10/);
   assert.match(game, /skyway\.js\?v=10/);
   assert.match(tracker, /progress\.js\?v=13/);
@@ -57,19 +58,32 @@ test("the 3D journey enters each active pavilion before launching its challenge"
 
 
 
-test("Start Journey always begins at Level 1 and saved progress has a separate resume action", async () => {
+
+test("Start Journey replays Level 1 without resetting saved progress", async () => {
   const game = await read("../src/game.js");
   const home = game.slice(game.indexOf("function refreshMenu()"), game.indexOf("\nasync function importEngine()"));
-  const start = game.slice(game.indexOf("async function beginGame(event)"), game.indexOf("\nfunction showBootError("));
-  assert.match(home, /const pending = pendingStory\(\)/);
-  assert.match(home, /activeJourneyLevel = 0;/);
-  assert.match(home, /setStartButtonLabel\("Start Journey"\)/);
-  assert.match(home, /cityButton"\)\.hidden = completed === 0/);
-  assert.match(start, /source === \$\("startButton"\)/);
-  assert.match(start, /window\.confirm\([\s\S]*?Start a new journey from Level 1/);
-  assert.match(start, /completed = 0;[\s\S]*?stars = 0;[\s\S]*?clearedObstacles\.clear\(\);[\s\S]*?viewedPages\.clear\(\);[\s\S]*?saveProgress\(\)/);
-  assert.match(start, /const resumeStory = pendingStory\(\)/);
+  const start = game.slice(game.indexOf("async function beginGame(event)"), game.indexOf("\nfunction returnHome()"));
+  assert.match(game, /createJourneyReplay/);
+  assert.match(game, /restoreJourneyReplay/);
+  assert.match(game, /if\(practice \|\| journeyReplay\)return/);
+  assert.match(home, /setStartButtonLabel\(completed===0 && stars>0 \? "Resume Skyway" : "Start Journey"\)/);
+  assert.match(home, /resumeButton/);
+  assert.doesNotMatch(start, /window\.confirm/);
+  assert.doesNotMatch(start, /viewedPages\.clear\(\)|clearedObstacles\.clear\(\)|localStorage\.removeItem/);
+  assert.match(start, /isNewJourney && completed>0 && !beginReplayJourney\(\)/);
+  assert.match(start, /const resumeStory = isNewJourney \? null : pendingStory\(\)/);
 });
+
+test("a saved journey has a separate Continue action, and Explore City remains available", async () => {
+  const html = await read("../index.html");
+  const game = await read("../src/game.js");
+  assert.match(html, /id="resumeButton"/);
+  assert.match(html, /id="cityButton" class="city-link" hidden>Explore city/);
+  assert.match(game, /\$\("resumeButton"\)\.addEventListener\("click", beginGame\)/);
+  assert.match(game, /isCity && !lite/);
+  assert.match(game, /else if \(requestedLevel!==null && requestedLevel<completed\) startPractice\(requestedLevel\)/);
+});
+
 
 test("winning a level offers a button naming the next level's game", async () => {
   const game = await read("../src/game.js");

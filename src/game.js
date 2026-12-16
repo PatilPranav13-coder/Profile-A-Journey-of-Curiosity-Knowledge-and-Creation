@@ -17,6 +17,7 @@ import {
 import { createSky, detailPavilion, dressExplorer } from "./scenery.js?v=7";
 import { shouldRunRenderLoop } from "./runtime.js";
 import { getTrustedProjectUrl, getTrustedProjectPageUrl } from "./security.js?v=13";
+import { createJourneyReplay, restoreJourneyReplay } from "./journey-session.js?v=1";
 import { getNearbyCells, distanceToCellBounds } from "./streaming.js";
 
 const $ = (id) => document.getElementById(id);
@@ -62,7 +63,7 @@ let dragging = false, lastPointer = { x: 0, y: 0 }, rafId = 0, toastTimer = 0;
 let started = false;
 let trainingMode = false;
 let clearedObstacles = new Set();
-let arcade=null,practice=null;
+let arcade=null,practice=null,journeyReplay=null;
 let firing=false, buttonFiring=false, aimPoint=null, centre;
 let run=null, releaseTask=null;
 let trainingCoverMeshes = [];
@@ -92,7 +93,7 @@ function readSavedProgress() {
 }
 
 function saveProgress() {
-  if(practice)return;
+  if(practice || journeyReplay)return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       tasks: LEVELS.slice(0, completed).map(level => level.id),
@@ -971,7 +972,7 @@ function playCurrent(){
 }
 
 function startPractice(index){
-  if(trainingMode || index<0 || index>=completed || practice)return;
+  if(trainingMode || index<0 || index>=completed || practice || journeyReplay)return;
   practice={completed,stars,clearedObstacles};
   completed=index;stars=index?STAR_COUNT:0;
   clearedObstacles=new Set();
@@ -986,6 +987,31 @@ function restorePractice(){
   if(started)approachLevel();
 }
 
+function beginReplayJourney(){
+  if(journeyReplay || completed<1)return false;
+  journeyReplay=createJourneyReplay({completed,stars,clearedObstacles,viewedPages});
+  if(!journeyReplay)return false;
+  completed=journeyReplay.active.completed;
+  stars=journeyReplay.active.stars;
+  clearedObstacles=journeyReplay.active.clearedObstacles;
+  viewedPages=journeyReplay.active.viewedPages;
+  activeJourneyLevel=0;
+  return true;
+}
+
+function restoreReplayJourney(){
+  if(!journeyReplay)return false;
+  const saved=restoreJourneyReplay(journeyReplay);
+  if(saved){
+    completed=saved.completed;
+    stars=saved.stars;
+    clearedObstacles=saved.clearedObstacles;
+    viewedPages=saved.viewedPages;
+  }
+  journeyReplay=null;
+  return Boolean(saved);
+}
+
 function updateProgress() {
   const next = LEVELS[completed];
   updateTracks(earned(),viewedPages,false,activeJourneyLevel,{stars});
@@ -998,7 +1024,7 @@ function updateProgress() {
   $("questTitle").textContent = next ? levelLabel(completed) : "Journey complete";
   $("questDescription").textContent = next
     ? (lite ? "Select Play to open this challenge in 2D." :
-      completed===0 ? "Enter the Beginning pavilion and interact with its glowing portal to start Skyway." : next.instruction)
+      completed===0 ? "Walk forward (W / ↑) into the Beginning pavilion, then press E or use Interact to start Skyway." : next.instruction)
     : "All seven stories are yours. Revisit them in the journal.";
   $("progressBar").setAttribute("data-progress", String(completed * 20));
   $("progressText").textContent = completed + " / 5 LEVELS";
@@ -1628,12 +1654,16 @@ function pendingStory() {
 
 function refreshMenu(){
   const pending = pendingStory();
-  // The main action always starts a new run from Level 1. Saved progress is
-  // still available through the secondary Continue saved journey action.
+  // Home always marks the beginning of a new visitor journey. A saved journey
+  // remains separately resumable and is never cleared by the main button.
   activeJourneyLevel = 0;
-  setStartButtonLabel("Start Journey");
-  $("cityButton").textContent = pending ? "Continue saved story" : "Continue saved journey";
-  $("cityButton").hidden = completed === 0;
+  setStartButtonLabel(completed===0 && stars>0 ? "Resume Skyway" : "Start Journey");
+  $("resumeButton").textContent = pending
+    ? "Continue story · " + chapters.find(chapter=>chapter.id===pending).name
+    : "Continue saved journey";
+  $("resumeButton").hidden = completed === 0;
+  $("cityButton").textContent = "Explore city";
+  $("cityButton").hidden = completed === 0 || Boolean(lite) || Boolean(pending);
   updateTracks(completed,viewedPages,false,activeJourneyLevel,{stars});
   gameTiles.forEach((tile,i)=>{
     const current=i===completed;
@@ -1652,24 +1682,19 @@ async function importEngine(){
 
 async function beginGame(event) {
   const source=event?.currentTarget;
-  const isNewJourney = source === $("startButton");
-  if (isNewJourney && completed > 0) {
-    const approved = window.confirm(
-      "Start a new journey from Level 1? Your saved game and story progress will be reset. Choose Cancel to keep it and use Continue saved journey instead."
-    );
-    if (!approved) return;
-    completed = 0;
-    stars = 0;
-    clearedObstacles.clear();
-    viewedPages.clear();
-    activeJourneyLevel = 0;
-    saveProgress();
-    refreshMenu();
-  }
-  const index=source?.hasAttribute("data-level")?Number(source.dataset.level):
-    completed===LEVELS.length?0:completed;
-  if(!Number.isInteger(index)||index<0||index>completed||!LEVELS[index]||started||anyPanelOpen())return;
+  const isNewJourney=source===$("startButton");
+  const isCity=source===$("cityButton");
+  const requestedLevel=source?.hasAttribute("data-level")?Number(source.dataset.level):null;
+
   if (startupPromise) return startupPromise;
+  if (started || anyPanelOpen()) return;
+  if (requestedLevel!==null &&
+      (!Number.isInteger(requestedLevel) || requestedLevel<0 ||
+       requestedLevel>=LEVELS.length || requestedLevel>completed)) return;
+
+  // Start Journey replays the campaign in memory. The saved level count,
+  // checkpoints, cleared obstacles and read-page set remain untouched.
+  if(isNewJourney && completed>0 && !beginReplayJourney())return;
 
   startupPromise = (async () => {
     const startupAt = performance.now();
@@ -1701,8 +1726,7 @@ async function beginGame(event) {
           engineLoadMs = Math.round(performance.now() - engineStartedAt);
           initialiseThreeRuntime(threeModule);
           setLoadingStage("Building the city", "Creating the plaza, chapter pavilions and character.", 54);
-  
-          // Give the browser a paint opportunity so loading feedback is visible before scene creation.
+
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           const worldBuildStartedAt = performance.now();
           createEnvironment();
@@ -1736,10 +1760,15 @@ async function beginGame(event) {
       clearKeys();
       updateProgress();
       updateMissionHud();
-      const resumeStory = pendingStory();
-      if (resumeStory) openChapter(resumeStory, true, false);
-      else if (index < completed) startPractice(index);
-      else playCurrent();
+
+      if(isCity && !lite) {
+        approachLevel();
+      } else {
+        const resumeStory = isNewJourney ? null : pendingStory();
+        if (resumeStory) openChapter(resumeStory, true, false);
+        else if (requestedLevel!==null && requestedLevel<completed) startPractice(requestedLevel);
+        else playCurrent();
+      }
       startRenderLoop();
 
       const elapsed = performance.now() - startupAt;
@@ -1752,9 +1781,10 @@ async function beginGame(event) {
       };
       console.info("[Pranav Experience] interactive startup:", window.__PRANAV_STARTUP__);
 
-      if(city&&!lite)showToast("Explore the city or choose Play to start your game.");
+      if(isCity&&!lite)showToast("Explore the city or choose Play to start your game.");
     } catch (error) {
-      if(started)returnHome();
+      if(started) returnHome();
+      else restoreReplayJourney();
       showBootError(error);
     } finally {
       window.clearInterval(loadingTicker);
@@ -1767,7 +1797,6 @@ async function beginGame(event) {
 
   return startupPromise;
 }
-
 function returnHome() {
 
   started = false;
@@ -1786,6 +1815,7 @@ function returnHome() {
   pointerDragged = false;
   dragging = false;
   closePanels();
+  restoreReplayJourney();
   activeJourneyLevel = Math.min(completed, LEVELS.length - 1);
   updateMissionHud();
   $("missionHud").hidden = true;
@@ -2030,6 +2060,7 @@ function boot() {
   // Home is always the first screen. Start Journey begins at Level 1; visitors
   // with existing progress can resume it using the secondary Home action.
   $("startButton").addEventListener("click", beginGame);
+  $("resumeButton").addEventListener("click", beginGame);
   $("cityButton").addEventListener("click",beginGame);
   gameTiles.forEach((tile,index)=>{
     tile.addEventListener("click",beginGame);

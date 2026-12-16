@@ -12,6 +12,7 @@ test("the experience lands on Home and waits for an explicit Start Journey click
   assert.ok(html.indexOf('id="intro"') < html.indexOf('id="game"'));
   assert.ok(html.includes('id="menuTrack"'));
   assert.ok(html.includes('id="startButton"'));
+  assert.ok(html.includes('id="resumeButton"'));
   assert.ok(html.includes('>Start Journey <span aria-hidden="true">▶</span>'));
   assert.ok(!html.includes('id="levelMenu"'));
   assert.equal((html.match(/data-level="/g) || []).length, 0);
@@ -24,6 +25,9 @@ test("the experience lands on Home and waits for an explicit Start Journey click
   const homeMenu = game.slice(game.indexOf("function refreshMenu()"), game.indexOf("\nfunction importEngine()"));
   assert.match(homeMenu, /activeJourneyLevel = 0;/);
   assert.match(homeMenu, /updateTracks\(completed,viewedPages,false,activeJourneyLevel/);
+  assert.match(homeMenu, /activeJourneyLevel = 0;/);
+  assert.match(homeMenu, /resumeButton/);
+  assert.doesNotMatch(homeMenu, /pending\s*\?/);
 
 });
 

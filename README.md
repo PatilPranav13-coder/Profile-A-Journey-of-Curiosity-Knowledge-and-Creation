@@ -5,7 +5,7 @@ Explore a 3D city, solve five challenges in sequence and unlock seven stories ab
 
 [Open the games](https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosity-Knowledge-and-Creation/)
 
-Choose **Start Journey** on the home page to begin again from Level 1. If a saved journey already exists, Home also offers **Continue saved journey**; choosing a new journey asks before resetting old progress. Walk into the Beginning pavilion and interact with its glowing portal to start Skyway. Later challenges begin at their active pavilions. Winning a challenge unlocks its story; all stories assigned to that level must be read before the next game unlocks. **Replay** opens a cleared game without changing saved progress. The **Games** button returns home.
+Choose **Start Journey** on the home page to replay the campaign from Level 1 without changing saved progress. The replay exists only for the current visit; leaving or refreshing restores the saved level count, checkpoints, cleared obstacles and viewed pages. Use **Continue saved journey** to resume the saved checkpoint or an unfinished story. Walk into the Beginning pavilion and interact with its glowing portal to start Skyway. Later challenges begin at their active pavilions. Winning a challenge unlocks its story; all stories assigned to that level must be read before the next game unlocks. **Replay** opens a cleared game without changing saved progress. The **Games** button returns home.
 
 ### Your journey
 
@@ -135,3 +135,10 @@ The game generates its own texture maps on demand for the plaza, foliage, explor
 
 ### Project links
 Project cards provide a live deployment link when one is verified, plus a separate repository link. Projects without a verified public deployment link use their repository README as the project overview. Private repositories remain labelled private.
+
+
+### Non-destructive journey replay (v0.16.0)
+- **Start Journey** begins a temporary replay from Level 1 without deleting or overwriting the saved journey.
+- Replay wins and page reads advance the temporary campaign so every level and story can be experienced in order.
+- Returning Home restores the saved campaign. **Continue saved journey** resumes its saved story or next uncompleted level.
+- Refreshing during a replay loads the original saved progress because replay changes are never written to LocalStorage.
