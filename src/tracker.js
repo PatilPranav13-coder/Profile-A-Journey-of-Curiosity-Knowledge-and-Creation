@@ -1,5 +1,5 @@
-import { chapters } from "./content.js";
-import { LEVELS, readingProgress } from "./progress.js?v=12";
+import { chapters } from "./content.js?v=13";
+import { LEVELS, readingProgress } from "./progress.js?v=13";
 
 function node(tag, className, text="") {
   const element = document.createElement(tag);
@@ -25,14 +25,16 @@ function makeTrack(root, openLevel) {
     pin.setAttribute("aria-hidden", "true");
 
     const copy = node("span", "journey-copy");
+    const state = node("span", "journey-state", "Locked");
     copy.append(
       node("span", "journey-label", "LEVEL " + (index + 1)),
-      node("span", "journey-game", level.game || level.name)
+      node("span", "journey-game", level.game || level.name),
+      state
     );
     step.append(pin, copy);
     step.setAttribute("aria-label", "Level " + (index + 1) + ": " + level.name + ", game: " + (level.game || level.name));
     stops.append(step);
-    return { step, pin };
+    return { step, pin, state };
   });
 
   const marker = node("span", "journey-marker");
@@ -57,7 +59,7 @@ function makeTrack(root, openLevel) {
   path.append(stops, marker);
   root.replaceChildren(path);
 
-  return (completed, progress, activeIndex = completed) => {
+  return (completed, progress, activeIndex = completed, taskProgress = null) => {
     const active = Math.max(0, Math.min(LEVELS.length - 1,
       Number.isInteger(activeIndex) ? activeIndex : Math.min(completed, LEVELS.length - 1)));
 
@@ -68,12 +70,18 @@ function makeTrack(root, openLevel) {
     steps.forEach(({ step, pin }, index) => {
       const won = index < completed;
       const isActive = index === active;
-      const read = progress.levels[index]?.finished === true;
+      const levelProgress = progress.levels[index] || {seen:0,total:0,finished:false};
+      const read = levelProgress.finished === true;
+      const seen = levelProgress.seen || 0;
+      const total = levelProgress.total || 0;
+      const sectors = Number.isInteger(taskProgress?.stars)
+        ? Math.max(0,Math.min(3,taskProgress.stars)) : 0;
       const status = isActive
-        ? (won ? (read ? "Story read" : "Reading story") : "Current game")
-        : won ? (read ? "Complete · story read" : "Game won · story unlocked")
-          : index === completed ? "Next level" : "Locked";
-
+        ? (won ? (read ? "Story read" : seen ? "Reading " + seen + "/" + total + " pages" : "Story unlocked")
+          : index === 0 && sectors ? "Skyway · " + sectors + "/3 sectors" : "Current game")
+        : won ? (read ? "Complete · story read" : "Won · story unread")
+          : index === completed ? "Next game" : "Locked";
+      state.textContent = status;
       step.dataset.state = isActive ? (won ? "story" : "current")
         : won ? "won" : index === completed ? "next" : "locked";
       if (openLevel) step.disabled = !won;
@@ -85,15 +93,14 @@ function makeTrack(root, openLevel) {
     });
 
     const activeProgress = progress.levels[active];
-    arc.setAttribute("stroke-dashoffset", String(
-      activeProgress && activeProgress.total
-        ? 100 - 100 * activeProgress.seen / activeProgress.total
-        : 100
-    ));
+    const ringProgress = active === 0 && active === completed && Number.isInteger(taskProgress?.stars)
+      ? Math.max(0,Math.min(3,taskProgress.stars)) / 3
+      : activeProgress && activeProgress.total ? activeProgress.seen / activeProgress.total : 0;
+    arc.setAttribute("stroke-dashoffset", String(100 - 100 * ringProgress));
     root.setAttribute("aria-label",
       "Current position: Level " + (active + 1) + " of " + LEVELS.length +
       ". " + completed + " games completed. " + progress.read +
-      " of " + chapters.length + " stories read."
+      " of " + chapters.length + " stories read. " + (steps[active]?.state.textContent || "")
     );
   };
 }
@@ -101,9 +108,9 @@ function makeTrack(root, openLevel) {
 export function makeTrackers(openLevel) {
   const rail = makeTrack(document.getElementById("menuTrack"), openLevel);
 
-  return (completed, viewed, animate = false, activeIndex = completed) => {
+  return (completed, viewed, animate = false, activeIndex = completed, taskProgress = null) => {
     const progress = readingProgress(completed, viewed);
-    rail(completed, progress, activeIndex);
+    rail(completed, progress, activeIndex, taskProgress);
 
     document.getElementById("menuProgress").textContent =
       completed + " / " + LEVELS.length + " levels complete";

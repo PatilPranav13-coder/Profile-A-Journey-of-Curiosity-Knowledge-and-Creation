@@ -102,7 +102,8 @@ export const projects = [
   {
     name: "Explore Bharat", kind: "Travel technology", status: "Published frontend with backend-dependent features",
     description: "A travel discovery and itinerary-planning platform focused on India, with destination discovery, trip building, search and an AI assistant interface.",
-    url: owner + "Explore-Bharat---Web-Technologies"
+    url: owner + "Explore-Bharat---Web-Technologies",
+    demoUrl: "https://patilpranav13-coder.github.io/Explore-Bharat---Web-Technologies/"
   },
   {
     name: "Sindhu–Saraswati Digital Museum", kind: "Indian history & digital humanities", status: "Interactive project",
@@ -112,12 +113,14 @@ export const projects = [
   {
     name: "Beyond Speech Generation", kind: "Conversational AI research", status: "Conceptual research proposal",
     description: "Proposes Thread-Aware Conversational Architecture (TACA), a framework for managing interleaved conversations and resuming unfinished discussions. It is not yet an experimentally validated implementation.",
-    url: owner + "Beyond-Speech-Genration---A-Research-Paper-by-Pranav-Patil"
+    url: owner + "Beyond-Speech-Genration---A-Research-Paper-by-Pranav-Patil",
+    demoUrl: "https://patilpranav13-coder.github.io/Beyond-Speech-Genration---A-Research-Paper-by-Pranav-Patil/"
   },
   {
     name: "KnowledgeBridge", kind: "Knowledge management", status: "Frontend prototype",
     description: "Explores evidence-based knowledge continuity and handovers, linking organisational claims to sources and surfacing information gaps or contradictions.",
-    url: owner + "Pune-hackathon-"
+    url: owner + "Pune-hackathon-",
+    demoUrl: "https://patilpranav13-coder.github.io/Pune-hackathon-/"
   },
   {
     name: "Savarkar's Website", kind: "Historical archive & web development", status: "Interactive website",

@@ -1,4 +1,4 @@
-import { makeTrackers } from "./tracker.js?v=12";
+import { makeTrackers } from "./tracker.js?v=13";
 import { drawCover } from "./covers.js?v=9";
 import { configureSurfaces, finish, bevel } from "./surfaces.js?v=7";
 import { promenade, nightGlow, poolDetails } from "./town.js?v=7";
@@ -9,14 +9,14 @@ import { createArcade } from "./arcade.js?v=8";
 
 let THREE,animatePool;
 const THREE_MODULE_URL = "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
-import { chapters, projects } from "./content.js";
+import { chapters, projects } from "./content.js?v=13";
 import {
   LEVELS, STAR_COUNT, INNER_OBSTACLES, advance,
   parseProgressPayload, normaliseProgress, canOpenChapter, canEnterTrainingGround, pageKey
-} from "./progress.js?v=12";
+} from "./progress.js?v=13";
 import { createSky, detailPavilion, dressExplorer } from "./scenery.js?v=7";
 import { shouldRunRenderLoop } from "./runtime.js";
-import { getTrustedProjectUrl } from "./security.js";
+import { getTrustedProjectUrl, getTrustedProjectPageUrl } from "./security.js?v=13";
 import { getNearbyCells, distanceToCellBounds } from "./streaming.js";
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +24,7 @@ const $ = (id) => document.getElementById(id);
 const SAVE_KEY = "pranav-experience-levels-v1";
 const WORLD_RADIUS = 37;
 const INTERACTION_RANGE = 5.5;
+const PAVILION_ENTRY_RANGE = 2.15;
 const PLAYER_SPEED = 7;
 const PLAYER_BODY_RADIUS = 0.34;
 
@@ -535,7 +536,7 @@ function createPavilion(chapter, index, parent = scene) {
 
 
   group.updateMatrixWorld(true);
-  const interactionPosition = group.localToWorld(new THREE.Vector3(0, 0, 2.65));
+  const interactionPosition = group.localToWorld(new THREE.Vector3(0, 0, 0));
   const marker = { chapter, group, beacon, portal, label };
   const interaction = {
     type: "chapter",
@@ -963,8 +964,10 @@ function playCurrent(){
   activeJourneyLevel = Math.min(completed, LEVELS.length - 1);
   if(completed===LEVELS.length){openJournal();return;}
   approachLevel();
-  if(completed===4)enterTrainingGround();
-  else if(completed>0)openTask();
+  if (lite) {
+    if(completed===4)enterTrainingGround();
+    else if(completed>0)openTask();
+  }
 }
 
 function startPractice(index){
@@ -985,7 +988,7 @@ function restorePractice(){
 
 function updateProgress() {
   const next = LEVELS[completed];
-  updateTracks(earned(),viewedPages,false,activeJourneyLevel);
+  updateTracks(earned(),viewedPages,false,activeJourneyLevel,{stars});
   $("quitPractice").hidden=!practice;
   $("game").classList.toggle("practising",Boolean(practice));
   if (environmentReady && !lite) {
@@ -994,26 +997,49 @@ function updateProgress() {
   }
   $("questTitle").textContent = next ? levelLabel(completed) : "Journey complete";
   $("questDescription").textContent = next
-    ? (lite?"Select Play to open this challenge in 2D.":next.instruction)
+    ? (lite ? "Select Play to open this challenge in 2D." :
+      completed===0 ? "Enter the Beginning pavilion and interact with its glowing portal to start Skyway." : next.instruction)
     : "All seven stories are yours. Revisit them in the journal.";
   $("progressBar").setAttribute("data-progress", String(completed * 20));
   $("progressText").textContent = completed + " / 5 LEVELS";
   $("progressPercent").textContent = completed * 20 + "%";
-  $("guideButton").textContent = next ? "Play " + gameNames[completed] : "Read all stories";
+  $("guideButton").textContent = next
+    ? (completed===0&&!lite ? "Return to the Beginning pavilion" : "Return to current pavilion")
+    : "Read all stories";
 }
 
-// Put the player at the approach, facing the task. The challenge itself is never skipped.
+function startSkywayRun() {
+  if (!started || anyPanelOpen() || trainingMode || completed !== 0 || run) return;
+  const unreadStory = pendingStory();
+  if (unreadStory) {
+    openChapter(unreadStory, true, false);
+    return;
+  }
+  clearKeys();
+  $("game").classList.add("running-course");
+  $("runHud").hidden = false;
+  $("locationName").textContent = levelLabel(0) + (lite ? " · 2D" : "");
+  run = skyRun(THREE,renderer,{player,rig:playerRig,limbs:[leftLeg,rightLeg,leftArm,rightArm]},
+    stars,bankSector,disposeObjectTree);
+  updateProgress();
+  startRenderLoop();
+}
+
+// Put the player outside the active pavilion. The task starts only after entering it.
 function approachLevel() {
   if (trainingMode) return;
   activeJourneyLevel = Math.min(completed, LEVELS.length - 1);
   clearKeys();
   stopRun();
   if(completed===0){
-    $("game").classList.add("running-course");
-    $("runHud").hidden=false;
-    $("locationName").textContent=levelLabel(0)+(lite?" · 2D":"");
-    run=skyRun(THREE,renderer,{player,rig:playerRig,limbs:[leftLeg,rightLeg,leftArm,rightArm]},
-      stars,bankSector,disposeObjectTree);
+    if(lite){startSkywayRun();return;}
+    $("game").classList.remove("running-course");
+    $("runHud").hidden = true;
+    player.position.set(0,0,17.2);
+    yaw=0; pitch=.2; player.rotation.y=yaw;
+    camera.position.set(0,4.5,8);
+    $("locationName").textContent=levelLabel(0)+" · THE BEGINNING PAVILION";
+    syncWorldChunks(true);
     updateProgress();
     return;
   }
@@ -1041,7 +1067,6 @@ function approachLevel() {
   syncWorldChunks(true);
   updateProgress();
 }
-
 function finishLevel(task, result) {
   const clearedLevelIndex = completed;
   const next = advance(completed, task, result);
@@ -1054,6 +1079,18 @@ function finishLevel(task, result) {
   else {
     activeJourneyLevel = clearedLevelIndex;
     saveProgress();
+  }
+  if (!replay && !lite && player) {
+    const chapter = chapters.find(entry => entry.id === level.chapters[0]);
+    if (chapter) {
+      const [x,,z] = chapter.position;
+      player.position.set(x,0,z);
+      yaw = Math.atan2(-x,-z);
+      pitch = .2;
+      player.rotation.y = yaw;
+      syncWorldChunks(true);
+      updateCamera(0);
+    }
   }
   updateProgress();
   chime(530,1450,.45);
@@ -1081,7 +1118,10 @@ function bankSector(section){
     stopRun();
     if(!lite)syncWorldChunks(true);
     finishLevel("trail",stars);
-  }else saveProgress();
+  }else {
+    saveProgress();
+    updateTracks(earned(),viewedPages,false,activeJourneyLevel,{stars});
+  }
 }
 
 function releasePuzzle(){
@@ -1109,51 +1149,54 @@ function continueStory() {
 function createProjectCards(container) {
   const grid = document.createElement("div");
   grid.className = "project-grid";
-
   projects.forEach((project) => {
     const card = document.createElement("article");
     card.className = "project-card";
-
     const kind = document.createElement("div");
     kind.className = "project-kind";
     kind.textContent = project.kind;
-
     const title = document.createElement("h3");
     title.textContent = project.name;
-
     const status = document.createElement("div");
     status.className = "project-status";
     status.textContent = project.status;
-
     const description = document.createElement("p");
     description.textContent = project.description;
-
-    const action = document.createElement(project.access === "private" ? "span" : "a");
+    const actions = document.createElement("div");
+    actions.className = "project-actions";
+    const repositoryUrl = project.access === "private" ? null : getTrustedProjectUrl(project.url);
+    const liveUrl = getTrustedProjectPageUrl(project.demoUrl);
+    const addExternalLink = (label, url) => {
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.referrerPolicy = "no-referrer";
+      link.textContent = label;
+      actions.append(link);
+    };
     if (project.access === "private") {
-      action.className = "project-private";
-      action.textContent = "Private repository";
-      action.title = "This project repository is not publicly accessible.";
+      const privateLabel = document.createElement("span");
+      privateLabel.className = "project-private";
+      privateLabel.textContent = "Private repository";
+      privateLabel.title = "This project repository is not publicly accessible.";
+      actions.append(privateLabel);
     } else {
-      const safeUrl = getTrustedProjectUrl(project.url);
-      if (safeUrl) {
-        action.href = safeUrl;
-        action.target = "_blank";
-        action.rel = "noopener noreferrer";
-        action.referrerPolicy = "no-referrer";
-        action.textContent = "Explore repository ↗";
-      } else {
-        action.className = "project-link-unavailable";
-        action.textContent = "Repository link unavailable";
+      if (liveUrl) addExternalLink("Open live project ↗", liveUrl);
+      else if (repositoryUrl) addExternalLink("Project overview ↗", repositoryUrl + "/blob/main/README.md");
+      if (repositoryUrl) addExternalLink("View repository ↗", repositoryUrl);
+      else {
+        const unavailable = document.createElement("span");
+        unavailable.className = "project-link-unavailable";
+        unavailable.textContent = "Repository link unavailable";
+        actions.append(unavailable);
       }
     }
-
-    card.append(kind, title, status, description, action);
+    card.append(kind, title, status, description, actions);
     grid.appendChild(card);
   });
-
   container.appendChild(grid);
 }
-
 // Menu, journal, rewards and city interactions all enter through this gate.
 function openChapter(id, reward=false, justCleared=false) {
   const chapter=chapters.find(entry=>entry.id===id);
@@ -1183,7 +1226,7 @@ function openChapter(id, reward=false, justCleared=false) {
       viewedPages.add(key);
       saveProgress();
     }
-    const progress=updateTracks(earned(),viewedPages,justCleared,activeJourneyLevel);
+    const progress=updateTracks(earned(),viewedPages,justCleared,activeJourneyLevel,{stars});
     justCleared=false;
     const {seen,total:pages}=progress.levels[index];
     $("storyProgress").textContent=seen+" / "+pages+" pages viewed";
@@ -1268,7 +1311,7 @@ function openJournal() {
   note.className = "journal-note";
   note.textContent = trainingMode ? "Return to the plaza to read unlocked stories." : "Complete each task to read its stories and unlock the next level.";
   content.append(note);
-  updateTracks(earned(),viewedPages,false,activeJourneyLevel);
+  updateTracks(earned(),viewedPages,false,activeJourneyLevel,{stars});
   $("journalPanel").hidden = false;
   stopRenderLoop();
   $("journalPanel").querySelector(".panel-close").focus();
@@ -1301,10 +1344,11 @@ function closestInteraction() {
   let best = null, nearest = INTERACTION_RANGE;
   const goal = LEVELS[completed]?.location;
   for (const item of interactive) {
-    const current = item.id === goal && completed > 0;
+    const current = item.id === goal && completed < LEVELS.length;
     if (!current && !canOpenChapter(item.id, completed)) continue;
     const distance = player.position.distanceTo(item.position);
-    if (distance >= INTERACTION_RANGE) continue;
+    const range = item.type === "chapter" ? PAVILION_ENTRY_RANGE : INTERACTION_RANGE;
+    if (distance >= range) continue;
     if (current) return item;
     if (distance < nearest) {
       nearest = distance;
@@ -1322,8 +1366,10 @@ function interact() {
     return;
   }
   if (item.type === "mission") enterTrainingGround();
-  else if (item.id === LEVELS[completed]?.location) openTask();
-  else openChapter(item.id);
+  else if (item.id === LEVELS[completed]?.location) {
+    if(completed===0) startSkywayRun();
+    else openTask();
+  } else openChapter(item.id);
 }
 
 function resolveCollisions(position) {
@@ -1467,7 +1513,9 @@ function updatePlayer(delta) {
   $("interactButton").hidden = !nearest;
   $("nearbyHint").hidden = !nearest;
   if (nearest) {
-    $("interactLabel").textContent = current ? (nearest.type === "mission" ? "ENTER TRAINING GROUND" : "START TASK") : "READ AGAIN";
+    $("interactLabel").textContent = current
+      ? (nearest.type === "mission" ? "ENTER TRAINING GROUND" : completed===0 ? "START SKYWAY" : "START TASK")
+      : "READ AGAIN";
     const hint = current ? LEVELS[completed].name : nearest.chapter.name;
     if ($("nearbyText").textContent !== hint) $("nearbyText").textContent = hint;
   }
@@ -1586,8 +1634,9 @@ function refreshMenu(){
   const index=completed===LEVELS.length?0:completed;
   const resume=(index===0&&stars>0)||(index===4&&clearedObstacles.size>0);
   setStartButtonLabel(pending ? "Continue story · " + chapters.find(chapter=>chapter.id===pending).name :
+    completed===0 ? (resume ? "Resume Skyway" : "Start Journey") :
     (completed===LEVELS.length?"Replay ":resume?"Resume ":"Play ")+gameNames[index]);
-  updateTracks(completed,viewedPages,false,activeJourneyLevel);
+  updateTracks(completed,viewedPages,false,activeJourneyLevel,{stars});
   $("cityButton").hidden=completed===0||Boolean(lite)||Boolean(pending);
   gameTiles.forEach((tile,i)=>{
     const current=i===completed;
@@ -1981,9 +2030,7 @@ function boot() {
   refreshMenu();
   updateProgress();
   setLoadingStage("Preparing your world", "The 3D engine will load when you enter.", 0);
-  // The experience opens directly on the current game. If a game was won
-  // before its story was fully read, resume that story before the next game.
-  if (completed < LEVELS.length || pendingStory()) beginGame();
+  // Every visit lands on Home. The visitor deliberately starts or resumes the journey.
 }
 
 boot();

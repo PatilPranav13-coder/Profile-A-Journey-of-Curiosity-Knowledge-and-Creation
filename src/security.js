@@ -44,3 +44,27 @@ export function getTrustedProjectUrl(input) {
     return null;
   }
 }
+
+
+const TRUSTED_PROJECT_PAGES = new Set([
+  "Beyond-Speech-Genration---A-Research-Paper-by-Pranav-Patil",
+  "Explore-Bharat---Web-Technologies",
+  "Pune-hackathon-"
+]);
+
+/** Accept only exact HTTPS GitHub Pages roots for projects published by this profile. */
+export function getTrustedProjectPageUrl(input) {
+  if (typeof input !== "string" || input.length > 300) return null;
+  try {
+    const url = new URL(input);
+    if (url.protocol !== "https:" || url.hostname !== "patilpranav13-coder.github.io" ||
+        url.port !== "" || url.username !== "" || url.password !== "" ||
+        url.search !== "" || url.hash !== "") return null;
+    const path = url.pathname.endsWith("/") ? url.pathname.slice(0,-1) : url.pathname;
+    const segments = path.split("/");
+    if (segments.length !== 2 || segments[0] !== "" || !TRUSTED_PROJECT_PAGES.has(segments[1])) return null;
+    return "https://patilpranav13-coder.github.io/" + segments[1] + "/";
+  } catch {
+    return null;
+  }
+}
