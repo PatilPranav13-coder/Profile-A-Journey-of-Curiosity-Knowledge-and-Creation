@@ -62,13 +62,24 @@ test("Touch-only playthrough of the menu branch and verify all story gates", {
         return [center(el.querySelector(".journey-marker")),center(el.querySelectorAll(".journey-pin")[n]),el.querySelector("img").naturalWidth];
       },n);
       assert.ok(Math.abs(pos[0]-pos[1])<1.5 && pos[2]>0,"photo at new level "+n+" "+pos);
-      console.log("Tracker stopped at",n,await $("#storyProgress").innerText());
+      const motion=await page.evaluate(()=>window.markerSteps.slice(-2));
+      console.log("Tracker motion at",n,JSON.stringify(motion),await $("#storyProgress").innerText());
+      assert.deepEqual(motion.map(m=>m[0]),["transitionstart","transitionend"]);
+      assert.ok(motion[1][1]>motion[0][1]+6,"Marker travelled forward");
+      assert.equal(await $("#journalButton").getAttribute("aria-label"),"Open Journal · "+n+" of 5 levels complete");
     };
     const next = async () => {
       await finishPages(); await $("#continueButton").tap();
       await page.waitForSelector("#puzzlePanel:visible, #missionHud:visible",{timeout:6000});
       console.log("Menu continued directly to the next game");
     };
+    await page.addInitScript(()=>{
+      window.markerSteps=[];
+      for (const e of ["transitionstart","transitionend","transitioncancel"])document.addEventListener(e,event=>{
+        if(event.target.matches("#storyTrack .journey-marker") && event.propertyName==="left")
+          window.markerSteps.push([e,event.target.getBoundingClientRect().x]);
+      });
+    });
     const response = await page.goto(site);
     assert.equal(response.status(),200);
     assert.equal(page.url(),site);
