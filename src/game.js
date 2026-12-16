@@ -1,4 +1,4 @@
-import { makeTrackers } from "./tracker.js?v=10";
+import { makeTrackers } from "./tracker.js?v=11";
 import { drawCover } from "./covers.js?v=9";
 import { configureSurfaces, finish, bevel } from "./surfaces.js?v=7";
 import { promenade, nightGlow, poolDetails } from "./town.js?v=7";
@@ -52,6 +52,7 @@ let worldBuildMs = 0;
 let markerObjects = [], interactive = [], keys = Object.create(null);
 let completed = 0, stars = 0, sky;
 let viewedPages=new Set(), updateTracks, nextPage=null, menuFocus=null;
+let activeJourneyLevel = 0;
 const earned=()=>practice?.completed ?? completed;
 const levelLabel=index=>"Level "+(index+1)+" · "+LEVELS[index].name;
 let yaw = 0, pitch = 0.2;
@@ -949,6 +950,7 @@ function shootAtCrosshair(point=centre) {
 // The city still offers the same challenges at the appropriate landmarks.
 function playCurrent(){
   if(!started || anyPanelOpen() || trainingMode)return;
+  activeJourneyLevel = Math.min(completed, LEVELS.length - 1);
   if(completed===LEVELS.length){openJournal();return;}
   approachLevel();
   if(completed===4)enterTrainingGround();
@@ -973,7 +975,7 @@ function restorePractice(){
 
 function updateProgress() {
   const next = LEVELS[completed];
-  updateTracks(earned(),viewedPages);
+  updateTracks(earned(),viewedPages,false,activeJourneyLevel);
   $("quitPractice").hidden=!practice;
   $("game").classList.toggle("practising",Boolean(practice));
   if (environmentReady && !lite) {
@@ -993,6 +995,7 @@ function updateProgress() {
 // Put the player at the approach, facing the task. The challenge itself is never skipped.
 function approachLevel() {
   if (trainingMode) return;
+  activeJourneyLevel = Math.min(completed, LEVELS.length - 1);
   clearKeys();
   stopRun();
   if(completed===0){
@@ -1030,6 +1033,7 @@ function approachLevel() {
 }
 
 function finishLevel(task, result) {
+  const clearedLevelIndex = completed;
   const next = advance(completed, task, result);
   if (next === completed) return false;
   const level = LEVELS[completed];
@@ -1037,7 +1041,10 @@ function finishLevel(task, result) {
   releasePuzzle();
   const replay=Boolean(practice);
   if (practice) restorePractice();
-  else saveProgress();
+  else {
+    activeJourneyLevel = clearedLevelIndex;
+    saveProgress();
+  }
   updateProgress();
   chime(530,1450,.45);
   openChapter(level.chapters[0], !replay, !replay);
@@ -1146,6 +1153,7 @@ function openChapter(id, reward=false, justCleared=false) {
   rewardMode=reward;
   const index=LEVELS.findIndex(level=>level.chapters.includes(id));
   const level=LEVELS[index];
+  if (index >= 0) activeJourneyLevel = index;
   const panel=$("storyPanel");
   $("panelIndex").textContent=levelLabel(index)+(reward?" · Cleared":"");
   $("panelCategory").textContent=chapter.category;
@@ -1540,13 +1548,28 @@ function setStartButtonLabel(label) {
 }
 
 const gameTiles=Array.from(document.querySelectorAll("[data-level]"));
-const gameNames=gameTiles.map(tile=>tile.querySelector("small").textContent);
+const gameNames=LEVELS.map(level=>level.game);
+
+function pendingStory() {
+  for (const level of LEVELS.slice(0, completed)) {
+    for (const id of level.chapters) {
+      const chapter = chapters.find(entry => entry.id === id);
+      if (chapter && chapter.paragraphs.some((_, page) => !viewedPages.has(pageKey(id, page)))) {
+        return id;
+      }
+    }
+  }
+  return null;
+}
 
 function refreshMenu(){
+  activeJourneyLevel = Math.min(completed, LEVELS.length - 1);
+  const pending = pendingStory();
   const index=completed===LEVELS.length?0:completed;
   const resume=(index===0&&stars>0)||(index===4&&clearedObstacles.size>0);
-  setStartButtonLabel((completed===LEVELS.length?"Replay ":resume?"Resume ":"Play ")+gameNames[index]);
-  updateTracks(completed,viewedPages);
+  setStartButtonLabel(pending ? "Continue story · " + chapters.find(chapter=>chapter.id===pending).name :
+    (completed===LEVELS.length?"Replay ":resume?"Resume ":"Play ")+gameNames[index]);
+  updateTracks(completed,viewedPages,false,activeJourneyLevel);
   $("cityButton").hidden=completed===0||Boolean(lite);
   gameTiles.forEach((tile,i)=>{
     const current=i===completed;
@@ -1637,8 +1660,10 @@ async function beginGame(event) {
       clearKeys();
       updateProgress();
       updateMissionHud();
-      if(city&&!lite)approachLevel();
-      else if(index<completed)startPractice(index);
+      const resumeStory = city ? null : pendingStory();
+      if (city && !lite) approachLevel();
+      else if (resumeStory) openChapter(resumeStory, true, false);
+      else if (index < completed) startPractice(index);
       else playCurrent();
       startRenderLoop();
 
@@ -1686,6 +1711,7 @@ function returnHome() {
   pointerDragged = false;
   dragging = false;
   closePanels();
+  activeJourneyLevel = Math.min(completed, LEVELS.length - 1);
   updateMissionHud();
   $("missionHud").hidden = true;
   $("shootButton").hidden = true;
@@ -1936,6 +1962,9 @@ function boot() {
   refreshMenu();
   updateProgress();
   setLoadingStage("Preparing your world", "The 3D engine will load when you enter.", 0);
+  // The experience opens directly on the current game. If a game was won
+  // before its story was fully read, resume that story before the next game.
+  if (completed < LEVELS.length || pendingStory()) beginGame();
 }
 
 boot();
