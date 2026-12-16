@@ -749,3 +749,152 @@ button.journey-stop:focus-visible:after{outline:2px solid var(--accent)}
   .journey-track,#storyTrack,#journalTrack{padding-inline:17px}
   #intro .game-list .tile-action{font-size:9px}
 }
+
+
+/* Persistent vertical level rail: present during the game and every story panel. */
+:root{--journey-rail-width:220px}
+.journey-rail{
+  position:fixed;z-index:30;inset:0 auto 0 0;width:var(--journey-rail-width);
+  box-sizing:border-box;padding:clamp(18px,3vh,34px) 17px 16px;
+  display:flex;flex-direction:column;gap:0;overflow:hidden;
+  color:var(--ink,#1b3040);background:var(--paper,#f6f3eb);
+  border-right:1px solid var(--line,rgba(27,46,61,.14));
+  box-shadow:8px 0 28px rgba(16,32,43,.07)
+}
+.rail-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;
+  font:800 9px/1.2 var(--display);letter-spacing:.1em}
+.rail-brand .brand-mark{width:34px;height:34px;display:grid;place-items:center;
+  border:1px solid var(--line);border-radius:50%;font:700 16px var(--display);letter-spacing:-.08em}
+.rail-heading{display:grid;gap:7px;margin:clamp(24px,5vh,48px) 0 12px}
+.rail-eyebrow{font:750 9px var(--display);letter-spacing:.18em;color:var(--deep,#637d70)}
+.rail-heading strong{font:650 clamp(21px,2vw,27px)/1.08 var(--display);letter-spacing:-.055em}
+.journey-track{--active-index:0;--face:42px;--pin:25px;--accent:#247c69;position:relative;
+  flex:1;min-height:360px;margin:4px 0 12px;padding:0;display:flex;align-items:stretch}
+[data-theme=dark] .journey-track{--accent:#7ce9d2}
+.journey-path{position:relative;display:flex;align-items:stretch;width:100%;height:100%;min-height:360px}
+.journey-path:before,.journey-path:after{
+  content:"";position:absolute;left:21px;top:36px;width:3px;border-radius:99px;
+  background:var(--edge,#d9ddd4);height:calc((5 - 1)*72px)
+}
+.journey-path:after{top:36px;height:calc(var(--active-index)*72px);
+  background:var(--accent);transition:height .7s cubic-bezier(.2,.74,.25,1)}
+.journey-stops{position:relative;z-index:1;display:flex;flex-direction:column;
+  justify-content:flex-start;gap:0;width:100%;height:100%;margin:0;padding:0}
+.journey-stop{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);
+  align-items:center;gap:9px;width:100%;height:72px;min-height:72px;overflow:visible;
+  padding:0;border:0;background:transparent;text-align:left;color:var(--copy,#758078)}
+.journey-stop:disabled{cursor:default}
+.journey-stop:not(:disabled){cursor:pointer}
+.journey-pin{grid-column:1;grid-row:1;width:23px;height:23px;margin:0 0 0 10px;
+  border:2px solid var(--edge,#d9ddd4);border-radius:50%;display:grid;place-items:center;
+  background:var(--paper);color:var(--copy);font:750 10px var(--display);
+  box-shadow:0 0 0 4px var(--paper)}
+.journey-copy{grid-column:2;grid-row:1;display:grid;gap:4px;min-width:0}
+.journey-label{position:static;display:block;white-space:normal;
+  font:800 10px/1.15 var(--display);letter-spacing:.09em;color:var(--copy)}
+.journey-game{display:block;font:650 12px/1.2 var(--display);letter-spacing:-.02em;color:var(--ink)}
+.journey-stop[data-state=won] .journey-pin{background:var(--accent);border-color:var(--accent);color:#fff}
+.journey-stop[data-state=won] .journey-label{color:var(--deep)}
+.journey-stop[data-state=current] .journey-pin,.journey-stop[data-state=next] .journey-pin{
+  border-color:var(--accent);color:var(--accent)}
+.journey-stop[data-state=current] .journey-label,
+.journey-stop[data-state=story] .journey-label{color:var(--deep)}
+.journey-stop[data-state=current] .journey-game,
+.journey-stop[data-state=story] .journey-game{color:var(--accent)}
+.journey-stop[data-state=locked]{opacity:.53}
+.journey-marker{position:absolute;z-index:3;left:21px;
+  top:calc(var(--active-index)*72px + 15px);transform:translateX(-50%);
+  width:43px;height:43px;border-radius:50%;background:var(--paper);
+  box-shadow:0 2px 12px rgba(8,24,33,.2);pointer-events:none;
+  transition:top .7s cubic-bezier(.2,.74,.25,1)}
+.journey-reset .journey-marker,.journey-reset .journey-path:after{transition:none}
+.journey-face{display:block;position:absolute;inset:3px;width:calc(100% - 6px);
+  height:calc(100% - 6px);border:1px solid var(--paper);object-fit:cover;
+  object-position:48% 79%;border-radius:50%}
+.journey-marker svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);
+  stroke:var(--accent);stroke-linecap:round}
+.journey-marker circle{transition:stroke-dashoffset .35s ease-out}
+.journey-check{position:absolute;right:-3px;bottom:0;width:15px;height:15px;
+  border:2px solid var(--paper);border-radius:50%;display:grid;place-items:center;
+  background:var(--accent);color:white;font:800 9px/1 var(--display)}
+.journey-marker .journey-check{display:none}
+.journey-track[data-active="0"] .journey-marker .journey-check,
+.journey-track[data-active="1"] .journey-marker .journey-check,
+.journey-track[data-active="2"] .journey-marker .journey-check,
+.journey-track[data-active="3"] .journey-marker .journey-check,
+.journey-track[data-active="4"] .journey-marker .journey-check{display:none}
+.rail-progress{display:grid;gap:5px;padding:12px 0 11px;border-top:1px solid var(--line)}
+#menuProgress,#readProgress{font:700 10px/1.35 var(--display);letter-spacing:.02em;color:var(--deep);
+  font-variant-numeric:tabular-nums}
+#readProgress{font-weight:550;color:var(--copy)}
+.rail-footer{display:flex;align-items:center;gap:5px;font:750 8px var(--display);
+  letter-spacing:.07em;color:var(--copy);white-space:nowrap}
+.rail-footer>span:not(.rail-live-dot){color:var(--deep)}
+.rail-live-dot{width:6px;height:6px;flex:none;border-radius:50%;background:#3c9c79;
+  box-shadow:0 0 0 3px rgba(60,156,121,.14)}
+.intro-screen{margin-left:var(--journey-rail-width);width:calc(100% - var(--journey-rail-width));
+  box-sizing:border-box;padding-inline:clamp(20px,4.5vw,70px)}
+#game .game-topbar{left:var(--journey-rail-width);padding-left:clamp(14px,2.6vw,38px)}
+#game .quest-card{left:calc(var(--journey-rail-width) + clamp(12px,2.6vw,38px))}
+#game .controls-note{left:calc(var(--journey-rail-width) + (100% - var(--journey-rail-width))/2)}
+#storyPanel{padding-left:calc(var(--journey-rail-width) + 22px)}
+#puzzlePanel{padding-left:calc(var(--journey-rail-width) + 5vw)}
+#journalPanel{padding-left:calc(var(--journey-rail-width) + 22px)}
+.intro-flow-note{margin:clamp(16px,3vh,30px) 0 0;color:var(--copy);font:600 12px/1.5 var(--sans)}
+#intro .intro-hero{min-height:clamp(280px,57vh,620px)}
+#intro .intro-content{width:57%}
+#intro .intro-hero .portrait{left:81%}
+@media(max-width:900px){
+  :root{--journey-rail-width:174px}
+  .journey-rail{padding-inline:12px}
+  .rail-heading strong{font-size:21px}
+  .journey-stop{grid-template-columns:38px minmax(0,1fr);gap:6px}
+  .journey-pin{margin-left:8px}
+  .journey-path:before,.journey-path:after{left:18px}
+  .journey-marker{left:18px}
+  #game .quest-card{width:min(224px,calc(100vw - var(--journey-rail-width) - 22px));padding:13px}
+}
+@media(max-width:720px){
+  :root{--journey-rail-width:104px}
+  .journey-rail{padding:13px 7px 10px}
+  .rail-brand{gap:5px;font-size:7px;letter-spacing:.035em}
+  .rail-brand .brand-mark{height:27px;width:27px;font-size:13px}
+  .rail-heading{margin:18px 0 8px;gap:4px}
+  .rail-eyebrow{font-size:7px;letter-spacing:.1em}
+  .rail-heading strong{font-size:16px;line-height:1.1}
+  .journey-track{min-height:330px;margin-top:0}
+  .journey-path{min-height:330px}
+  .journey-stop{grid-template-columns:29px minmax(0,1fr);gap:3px;height:66px;min-height:66px}
+  .journey-pin{width:18px;height:18px;margin-left:5px;font-size:8px;box-shadow:0 0 0 2px var(--paper)}
+  .journey-path:before,.journey-path:after{left:14px;top:33px;height:264px}
+  .journey-path:after{height:calc(var(--active-index)*66px);top:33px}
+  .journey-marker{left:14px;top:calc(var(--active-index)*66px + 12px);width:32px;height:32px}
+  .journey-label{font-size:8px;letter-spacing:.035em}
+  .journey-game{font-size:9px;line-height:1.12;overflow-wrap:anywhere}
+  .rail-progress{padding:8px 0}
+  #menuProgress,#readProgress{font-size:8px;line-height:1.3}
+  .rail-footer{font-size:0;justify-content:center;gap:4px}
+  .rail-footer .rail-live-dot{width:5px;height:5px}
+  .intro-screen{padding-inline:18px}
+  #intro .intro-hero{min-height:clamp(270px,52vh,430px)}
+  #intro .intro-content{width:100%}
+  #intro .intro-art{opacity:.2;width:48%}
+  #intro .intro-hero .portrait{left:79%;width:min(27vw,24vh,190px)}
+  #storyPanel,#journalPanel{padding:12px 9px 12px calc(var(--journey-rail-width) + 8px)}
+  #puzzlePanel{padding:54px 8px 12px calc(var(--journey-rail-width) + 8px)}
+  #game .game-topbar{padding-inline:8px 10px;height:58px}
+  #game .quest-card{top:70px;left:calc(var(--journey-rail-width) + 8px);width:min(205px,calc(100vw - var(--journey-rail-width) - 16px));padding:10px}
+  #game .quest-title{font-size:14px;margin:7px 0 4px}
+  #game .quest-card p{font-size:10px;margin-bottom:7px}
+  #game .controls-note{display:none}
+  #game .touch-controls{left:calc(var(--journey-rail-width) + 12px)}
+  #game .mission-exit-button{left:calc(var(--journey-rail-width) + 12px)}
+}
+@media(max-width:390px){
+  :root{--journey-rail-width:92px}
+  .journey-rail{padding-inline:6px}
+  .journey-label{font-size:7px}
+  .journey-game{font-size:8px}
+  .rail-brand>span:last-child{font-size:6px}
+  #game .quest-card{width:calc(100vw - var(--journey-rail-width) - 16px)}
+}
