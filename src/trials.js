@@ -2,6 +2,14 @@
 export const SECTIONS=3, PER_SECTION=4;
 export const PAIRS=[3,6], ECHO_LENGTHS=[3,4,5];
 
+// Start and pause are commands, not a toggle. A pause command must never
+// unexpectedly resume a stopped Skyway run.
+export function skywayActiveState(active, action) {
+  if (action === "start") return true;
+  if (action === "pause") return false;
+  return Boolean(active);
+}
+
 export function buildRoute(random=Math.random) {
   const mirror=random()<.5 ? -1 : 1;
   return [
