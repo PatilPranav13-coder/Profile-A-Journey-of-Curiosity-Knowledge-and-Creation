@@ -62,10 +62,12 @@ function makeTrack(root,openLevel){
     const active=progress.levels[completed-1];
     arc.setAttribute("stroke-dashoffset",String(active?100-100*active.seen/active.total:100));
     if(animate && completed>0 && !matchMedia("(prefers-reduced-motion: reduce)").matches){
+      // The dialog can lay out at the new checkpoint while it opens.
+      // Snap both the photo and the rail back before starting their travel.
+      root.classList.add("journey-reset");
       root.dataset.completed=String(completed-1);
-      // The reward dialog was hidden until this frame. Measure once so the
-      // starting position is painted before applying the new checkpoint.
       marker.getBoundingClientRect();
+      root.classList.remove("journey-reset");
     }
     root.dataset.completed=String(completed);
     root.setAttribute("aria-label",completed+" of "+LEVELS.length+" levels completed. "+
