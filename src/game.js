@@ -13,7 +13,7 @@ import { chapters, projects } from "./content.js";
 import {
   LEVELS, STAR_COUNT, INNER_OBSTACLES, advance,
   parseProgressPayload, normaliseProgress, canOpenChapter, canEnterTrainingGround, pageKey
-} from "./progress.js?v=10";
+} from "./progress.js?v=11";
 import { createSky, detailPavilion, dressExplorer } from "./scenery.js?v=7";
 import { shouldRunRenderLoop } from "./runtime.js";
 import { getTrustedProjectUrl } from "./security.js";
