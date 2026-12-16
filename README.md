@@ -123,3 +123,10 @@ The game generates its own texture maps on demand for the plaza, foliage, explor
 - Each level follows the same sequence: complete its game, read all stories assigned to it, then enter the next game.
 - Returning visitors resume an unread story before advancing to the next game.
 - The five game levels are Skyway, Orbit Match, Power Grid, Echo Chamber and Pulse Arena; together they unlock seven stories.
+
+
+### Gameplay bug fixes (v0.13.0)
+- Skyway Start and Pause are explicit state commands; pressing Pause repeatedly cannot resume a stopped run.
+- The Skyway start/pause button updates its action as its label changes.
+- The Skyway End Practice control returns to the level menu and disposes the active run.
+- Interacting with an unlocked level's task or the Level 05 gate checks for unfinished story pages first, preventing a city interaction from skipping the information checkpoint.
