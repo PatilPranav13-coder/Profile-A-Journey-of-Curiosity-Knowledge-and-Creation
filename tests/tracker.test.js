@@ -74,3 +74,9 @@ test("the progression remains game first, then all stories assigned to that leve
     for (const id of level.chapters) assert.ok(chapters.some(chapter => chapter.id === id));
   }
 });
+
+test("the game controller guards next-level launch until unlocked stories are read", async () => {
+  const game = await readFile(new URL("../src/game.js", import.meta.url), "utf8");
+  assert.match(game, /const unreadStory = pendingStory\(\);[\s\S]{0,160}openChapter\(unreadStory, true, false\)/);
+  assert.match(game, /function readFromMenu\(index\)[\s\S]{0,260}if\(!started\)menuFocus=document\.activeElement;[\s\S]{0,120}openChapter\(level\.chapters\[0\]\)/);
+});
