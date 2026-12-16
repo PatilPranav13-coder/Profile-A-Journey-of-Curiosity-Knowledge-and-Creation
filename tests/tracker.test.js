@@ -80,3 +80,13 @@ test("the game controller guards next-level launch until unlocked stories are re
   assert.match(game, /const unreadStory = pendingStory\(\);[\s\S]{0,160}openChapter\(unreadStory, true, false\)/);
   assert.match(game, /function readFromMenu\(index\)[\s\S]{0,260}if\(!started\)menuFocus=document\.activeElement;[\s\S]{0,120}openChapter\(level\.chapters\[0\]\)/);
 });
+
+
+test("the timeline updates each stop label without an undefined state reference", async () => {
+  const tracker = await readFile(new URL("../src/tracker.js", import.meta.url), "utf8");
+  assert.match(tracker, /steps\.forEach\(\(\{ step, pin, state \}, index\) =>/);
+  assert.match(tracker, /state\.textContent = status/);
+  assert.match(tracker, /Won · story unread/);
+  assert.match(tracker, /Reading /);
+  assert.match(tracker, /Skyway · .*\/3 sectors/);
+});

@@ -67,7 +67,7 @@ function makeTrack(root, openLevel) {
     root.dataset.completed = String(completed);
     root.dataset.active = String(active);
 
-    steps.forEach(({ step, pin }, index) => {
+    steps.forEach(({ step, pin, state }, index) => {
       const won = index < completed;
       const isActive = index === active;
       const levelProgress = progress.levels[index] || {seen:0,total:0,finished:false};

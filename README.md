@@ -5,11 +5,11 @@ Explore a 3D city, solve five challenges in sequence and unlock seven stories ab
 
 [Open the games](https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosity-Knowledge-and-Creation/)
 
-Choose **Play** on the opening page to jump straight into the current game. The five covers show which challenges are available. **Replay** opens any cleared game without changing your saved progress. The **Games** button returns to this menu. After the first level you can also choose **Explore city** to walk around and visit locations.
+Choose **Start Journey** on the home page to enter the 3D city. Walk into the Beginning pavilion and interact with its glowing portal to start Skyway. Later challenges begin at their active pavilions. Winning a challenge unlocks its story; all stories assigned to that level must be read before the next game unlocks. **Replay** opens a cleared game without changing saved progress. The **Games** button returns home.
 
 ### Your journey
 
-Win a game to open its stories and unlock the next game. The photo moves from Start to the latest completed level. The ring fills as you view that level's pages. The tracker counts each story once, after you view every page. Select a completed level on the tracker to read it again without replaying the game.
+Win a game to open its stories and unlock the next game. The photo marker shows the active game or story. Each stop labels whether its game is current, won, unread, fully read, next or locked. During Skyway, the ring tracks completed sectors; after a win, it tracks pages viewed for the active story. The tracker counts each story once, after every page has been viewed. Select a completed level to reread its stories without replaying the game.
 
 ### Level guide
 
@@ -98,7 +98,8 @@ The game generates its own texture maps on demand for the plaza, foliage, explor
 
 ### Startup-performance architecture (v0.5.0)
 - The opening page does not create a WebGL context while the initial HTML and JavaScript are loading.
-- On a fresh visit, the experience automatically opens Level 1 after app boot; returning visitors resume an unread unlocked story or the next available game.
+- Every visit starts on Home. The visitor chooses **Start Journey** to enter the world; saved progress is resumed only after that click.
+- Level 1 starts outside the Beginning pavilion. The visitor must enter the structure and activate its portal before Skyway begins.
 - Three.js 0.187.0 is dynamically imported after app boot, with a timeout fallback to the local 2D renderer.
 - The city is generated on demand after that click; the loading overlay reports real startup stages and elapsed time.
 - Level 05's training arena and robot waves are created only when the player enters that mission.
@@ -130,3 +131,7 @@ The game generates its own texture maps on demand for the plaza, foliage, explor
 - The Skyway start/pause button updates its action as its label changes.
 - The Skyway End Practice control returns to the level menu and disposes the active run.
 - Interacting with an unlocked level's task or the Level 05 gate checks for unfinished story pages first, preventing a city interaction from skipping the information checkpoint.
+
+
+### Project links
+Project cards provide a live deployment link when one is verified, plus a separate repository link. Projects without a verified public deployment link use their repository README as the project overview. Private repositories remain labelled private.

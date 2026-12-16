@@ -32,12 +32,25 @@ test("the changed game modules use fresh cache keys together", async () => {
   const skyway = await read("../src/skyway.js");
   const challenges = await read("../src/challenges.js");
   const progress = await read("../src/progress.js");
-  assert.match(html, /src\/game\.js\?v=12/);
-  assert.match(game, /tracker\.js\?v=12/);
+  assert.match(html, /src\/game\.js\?v=13/);
+  assert.match(game, /tracker\.js\?v=13/);
   assert.match(game, /challenges\.js\?v=10/);
   assert.match(game, /skyway\.js\?v=10/);
-  assert.match(tracker, /progress\.js\?v=12/);
+  assert.match(tracker, /progress\.js\?v=13/);
   assert.match(skyway, /trials\.js\?v=9/);
   assert.match(challenges, /trials\.js\?v=9/);
   assert.match(progress, /trials\.js\?v=9/);
+});
+
+
+test("the 3D journey enters each active pavilion before launching its challenge", async () => {
+  const game = await read("../src/game.js");
+  const interaction = game.slice(game.indexOf("function interact()"), game.indexOf("\nfunction resolveCollisions("));
+  const play = game.slice(game.indexOf("function playCurrent()"), game.indexOf("\nfunction startPractice("));
+  assert.match(game, /const PAVILION_ENTRY_RANGE = 2\.15/);
+  assert.match(interaction, /if\(completed===0\) startSkywayRun\(\)/);
+  assert.match(interaction, /else openTask\(\)/);
+  assert.match(play, /approachLevel\(\)/);
+  assert.match(play, /if \(lite\)\s*\{[\s\S]*?openTask\(\)/);
+  assert.match(game, /function openChapter\(id, reward=false, justCleared=false\)[\s\S]{0,180}!canOpenChapter\(id,earned\(\)\)/);
 });
