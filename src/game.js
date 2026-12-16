@@ -1627,10 +1627,9 @@ function pendingStory() {
 }
 
 function refreshMenu(){
-  const pending = pendingStory();
-  activeJourneyLevel = pending
-    ? Math.max(0, LEVELS.findIndex(level => level.chapters.includes(pending)))
-    : Math.min(completed, LEVELS.length - 1);
+  // Home is the opening point of the experience, even when a returning
+  // visitor has an unfinished story saved. Resume that story after Start Journey.
+  activeJourneyLevel = 0;
   const index=completed===LEVELS.length?0:completed;
   const resume=(index===0&&stars>0)||(index===4&&clearedObstacles.size>0);
   setStartButtonLabel(pending ? "Continue story · " + chapters.find(chapter=>chapter.id===pending).name :

@@ -21,6 +21,9 @@ test("the experience lands on Home and waits for an explicit Start Journey click
     ["Skyway", "Orbit Match", "Power Grid", "Echo Chamber", "Pulse Arena"]);
   assert.match(game, /\$\("startButton"\)\.addEventListener\("click", beginGame\)/);
   assert.doesNotMatch(game, /if \(completed < LEVELS\.length \|\| pendingStory\(\)\) beginGame\(\);/);
+  const homeMenu = game.slice(game.indexOf("function refreshMenu()"), game.indexOf("\nfunction importEngine()"));
+  assert.match(homeMenu, /activeJourneyLevel = 0;[\s\S]{0,180}updateTracks\(completed,viewedPages,false,activeJourneyLevel/);
+
 });
 
 test("Level 1 requires entering the Beginning pavilion to start Skyway", async () => {
