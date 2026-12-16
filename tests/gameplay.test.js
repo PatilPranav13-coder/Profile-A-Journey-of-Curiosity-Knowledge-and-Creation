@@ -24,3 +24,20 @@ test("Skyway's End practice control returns to the menu and releases its run", a
   assert.match(game, /function returnHome\(\)[\s\S]{0,140}stopRun\(\)/);
   assert.match(skyway, /start\.dataset\.run=active\?"pause":"start"/);
 });
+
+test("the changed game modules use fresh cache keys together", async () => {
+  const html = await read("../index.html");
+  const game = await read("../src/game.js");
+  const tracker = await read("../src/tracker.js");
+  const skyway = await read("../src/skyway.js");
+  const challenges = await read("../src/challenges.js");
+  const progress = await read("../src/progress.js");
+  assert.match(html, /src\/game\.js\?v=12/);
+  assert.match(game, /tracker\.js\?v=12/);
+  assert.match(game, /challenges\.js\?v=10/);
+  assert.match(game, /skyway\.js\?v=10/);
+  assert.match(tracker, /progress\.js\?v=12/);
+  assert.match(skyway, /trials\.js\?v=9/);
+  assert.match(challenges, /trials\.js\?v=9/);
+  assert.match(progress, /trials\.js\?v=9/);
+});
