@@ -37,5 +37,5 @@ test("Level 1 requires entering the Beginning pavilion to start Skyway", async (
   assert.match(game, /group\.localToWorld\(new THREE\.Vector3\(0, 0, 0\)\)/);
   assert.match(game, /item\.type === "chapter" \? PAVILION_ENTRY_RANGE : INTERACTION_RANGE/);
   assert.match(game, /if\(completed===0\) startSkywayRun\(\)/);
-  assert.match(game, /Enter the Beginning pavilion and interact with its glowing portal to start Skyway/);
+  assert.match(game, /Walk forward \(W \/ ↑\) into the Beginning pavilion, then press E or use Interact to start Skyway/);
 });
