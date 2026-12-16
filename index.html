@@ -184,6 +184,161 @@
       </article>
     </section>
 
+
+    <section id="finalePanel" class="finale-screen" hidden aria-modal="true" role="dialog" aria-labelledby="finaleTitle">
+      <canvas id="finaleConfetti" class="finale-confetti" aria-hidden="true"></canvas>
+      <div class="finale-shell">
+        <header class="finale-topbar">
+          <div class="finale-brand"><span class="finale-brand-mark">P.</span><span>THE PRANAV EXPERIENCE</span></div>
+          <span class="finale-completion">THE JOURNEY IS COMPLETE <b>05 / 05</b></span>
+        </header>
+
+        <section class="finale-celebration">
+          <div class="finale-celebration-copy">
+            <div class="finale-eyebrow"><span></span> EVERY STORY. EVERY CHALLENGE. EVERY DISCOVERY.</div>
+            <h1 id="finaleTitle">Congratulations,<br><em>you have explored</em><br>Pranav Patil.</h1>
+            <p>You reached the end of this experience. Here is a closer look at the person, projects and ideas behind the journey.</p>
+            <a class="finale-jump" href="#finaleResume">EXPLORE THE RESUME <span>↓</span></a>
+          </div>
+          <div class="finale-portrait-wrap">
+            <div class="finale-orbit finale-orbit-one"></div>
+            <div class="finale-orbit finale-orbit-two"></div>
+            <div class="finale-portrait-frame"><img src="./pranav.jpg" alt="Portrait of Pranav Patil" width="320" height="320"></div>
+            <span class="finale-portrait-caption">PRANAV PATIL · PUNE, INDIA</span>
+            <span class="finale-star finale-star-one">✳</span>
+            <span class="finale-star finale-star-two">✦</span>
+          </div>
+        </section>
+
+        <main id="finaleResume" class="finale-resume">
+          <div class="finale-resume-heading">
+            <div>
+              <span class="finale-section-kicker">THE PERSON BEHIND THE JOURNEY</span>
+              <h2>Pranav Patil</h2>
+              <p>UNDERGRADUATE STUDENT <i>·</i> EMERGING TECHNOLOGY, AI &amp; RESEARCH</p>
+            </div>
+            <div class="finale-contact">
+              <a href="mailto:pranav131205patil@gmail.com">pranav131205patil@gmail.com</a>
+              <a href="tel:+919307637756">+91 93076 37756</a>
+              <a href="https://github.com/PatilPranav13-coder" target="_blank" rel="noopener noreferrer">GitHub profile ↗</a>
+              <span>Pune, Maharashtra, India</span>
+            </div>
+          </div>
+
+          <div class="finale-resume-grid">
+            <section class="finale-resume-card finale-profile-card">
+              <div class="finale-card-kicker">01 / PROFILE</div>
+              <h3>Curiosity, translated into prototypes and research.</h3>
+              <p>First-year BCA student at Bharati Vidyapeeth (Deemed to be University), IMED, Pune. I combine software prototyping with independent, data-driven technical research, including work on AI knowledge tools, data-analysis software and satellite conjunction-risk forecasting.</p>
+              <p>I am interested in how technology products and research move into real-world industry settings, and I want to strengthen my ability to collaborate, communicate and learn across different professional and cultural environments.</p>
+            </section>
+
+            <section class="finale-resume-card">
+              <div class="finale-card-kicker">02 / EDUCATION</div>
+              <h3>Academic background</h3>
+              <div class="finale-timeline-item">
+                <b>Bachelor of Computer Applications (BCA)</b>
+                <span>Institute of Management and Entrepreneurship Development (IMED), Bharati Vidyapeeth (Deemed to be University), Pune</span>
+                <small>2026–Present <i>·</i> Semester I</small>
+              </div>
+              <div class="finale-timeline-item">
+                <b>Class XII — Maharashtra State Board</b>
+                <span>Commerce, Mathematics &amp; Information Technology</span>
+                <small>65%</small>
+              </div>
+            </section>
+
+            <section class="finale-resume-card finale-research-card">
+              <div class="finale-card-kicker">03 / SELECTED RESEARCH</div>
+              <h3>Satellite Conjunction AI Lab</h3>
+              <p class="finale-project-meta">Independent research project <i>·</i> Python <i>·</i> 2026</p>
+              <p>Built a reproducible two-day-ahead evaluation workflow using sequential Conjunction Data Messages from the ESA 2019 Collision Avoidance Challenge training dataset.</p>
+              <ul>
+                <li>Compared persistence, physics-feature and trajectory models using event-grouped holdouts across ten random splits.</li>
+                <li>The trajectory model reduced mean MAE from <b>3.7646 to 2.8761 log10-risk units</b> and had lower MAE in all ten splits.</li>
+                <li>At a fixed 10% review budget, top-decile recall was 60.2% for the trajectory model versus 64.0% for persistence.</li>
+              </ul>
+              <div class="finale-research-note"><b>Research limitation</b> Results are exploratory and do not establish operational warning performance. The evaluation reports both the prediction-error improvement and the lower top-decile recall rather than presenting the model as deployment-ready.</div>
+              <span class="finale-private-note">Repository and reports available on request</span>
+            </section>
+
+            <section class="finale-resume-card">
+              <div class="finale-card-kicker">04 / AI &amp; SOFTWARE</div>
+              <h3>Medha AI</h3>
+              <p class="finale-project-meta">Independent software prototype <i>·</i> 2026</p>
+              <p>Built a browser-based AI-assistant prototype using HTML, CSS and JavaScript, with an interactive chat interface, curated knowledge responses, rule-based reply logic, local conversation history, chat management, theme settings and data export.</p>
+              <p class="finale-research-note"><b>Current scope</b> The inspected prototype does not yet connect to an external large language model; it is presented as a frontend and knowledge-engine prototype.</p>
+              <a class="finale-project-link" href="https://github.com/PatilPranav13-coder/Medha" target="_blank" rel="noopener noreferrer">Explore Medha repository ↗</a>
+            </section>
+
+            <section class="finale-resume-card">
+              <div class="finale-card-kicker">05 / DATA &amp; PRODUCTIVITY</div>
+              <h3>Tessera</h3>
+              <p class="finale-project-meta">Local software prototype <i>·</i> Data-analysis workbench</p>
+              <ul>
+                <li>Developed a responsive workspace supporting local CSV, TSV, JSON and XLSX import, data profiling, interactive charts and deterministic analysis.</li>
+                <li>Implemented IndexedDB autosave, notes and drawing canvas, PWA support, and HTML, CSV, SVG and JSON exports.</li>
+                <li>A local Node.js backend includes server-side OpenAI Responses and Anthropic Messages integrations with provider fallback.</li>
+              </ul>
+              <p class="finale-research-note"><b>Not yet implemented</b> Cloud sync, user accounts, native PencilKit capabilities and foldable-device validation.</p>
+              <a class="finale-project-link" href="https://github.com/PatilPranav13-coder/App-For-Iphone-Duo" target="_blank" rel="noopener noreferrer">Explore Tessera repository ↗</a>
+            </section>
+
+            <section class="finale-resume-card">
+              <div class="finale-card-kicker">06 / COMPETITIONS &amp; ACTIVITIES</div>
+              <h3>Learning through challenges</h3>
+              <div class="finale-timeline-item">
+                <b>Techfest Perceptron Hackathon, IIT Bombay</b>
+                <span>Finalist <i>·</i> Problem 2: Squeezing Long-Context Inference into Less Memory</span>
+                <small>Worked on reducing key-value cache memory use in long-context inference while preserving recall; prepared a research proposal evaluating memory savings against recall quality.</small>
+              </div>
+              <div class="finale-timeline-item">
+                <b>IMED Prompt Engineering Competition</b>
+                <span>Participant</span>
+                <small>Participated in a prompt-engineering competition focused on creating photorealistic imagery and video representing the IMED campus.</small>
+              </div>
+            </section>
+
+            <section class="finale-resume-card">
+              <div class="finale-card-kicker">07 / TEACHING &amp; ENTREPRENEURIAL EXPERIENCE</div>
+              <h3>Sharing knowledge, understanding markets</h3>
+              <div class="finale-timeline-item">
+                <b>Online Abacus Instruction</b>
+                <span>Ongoing</span>
+                <small>Conducts online Abacus classes, explaining numerical concepts and guiding learners through structured practice.</small>
+              </div>
+              <div class="finale-timeline-item">
+                <b>Family Business Support</b>
+                <span>Ongoing</span>
+                <small>Supports a family-run coconut business through market research and exploration of wholesale, retail and digital sales channels.</small>
+              </div>
+            </section>
+
+            <section class="finale-resume-card finale-skills-card">
+              <div class="finale-card-kicker">08 / TECHNICAL &amp; RESEARCH SKILLS</div>
+              <h3>Tools, methods and capabilities</h3>
+              <div class="finale-skill-group">
+                <b>Programming &amp; software</b>
+                <div class="finale-tags"><span>Python · Foundational</span><span>C · Basic</span><span>HTML</span><span>CSS</span><span>JavaScript</span><span>Node.js</span><span>Git</span><span>GitHub</span></div>
+              </div>
+              <div class="finale-skill-group">
+                <b>AI, data &amp; research</b>
+                <div class="finale-tags"><span>Document processing</span><span>Semantic retrieval</span><span>Embeddings</span><span>SQLite</span><span>pandas</span><span>NumPy</span><span>scikit-learn</span><span>Experiment design</span><span>Event-grouped validation</span><span>Model evaluation</span><span>Reproducible reporting</span></div>
+              </div>
+              <div class="finale-skill-group">
+                <b>Professional strengths</b>
+                <div class="finale-tags"><span>Analytical thinking</span><span>Self-directed learning</span><span>Technical communication</span><span>Structured problem-solving</span><span>Learner-focused instruction</span></div>
+              </div>
+            </section>
+          </div>
+        </main>
+
+        <footer class="finale-footer">
+          <div><span class="finale-section-kicker">THE END OF THIS JOURNEY</span><p>Thank you for exploring. The work, learning and ambitions continue.</p></div>
+          <button type="button" id="finaleHomeButton" class="finale-home-button">Back to Home <span>↗</span></button>
+        </footer>
+      </div>
+    </section>
     <div id="loading" class="loading-screen" hidden role="status" aria-live="polite">
       <div class="loading-mark">P.</div>
       <div class="loading-copy">
@@ -197,6 +352,6 @@
     </div>
     <div id="errorMessage" class="error-message" hidden> The 3D world could not be loaded. Check your internet connection, confirm WebGL is enabled, and refresh the page.</div>
   </main>
-  <script type="module" src="./src/game.js?v=16"></script>
+  <script type="module" src="./src/game.js?v=17"></script>
 </body>
 </html>

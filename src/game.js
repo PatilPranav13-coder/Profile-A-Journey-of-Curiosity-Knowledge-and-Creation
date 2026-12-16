@@ -18,6 +18,7 @@ import { createSky, detailPavilion, dressExplorer } from "./scenery.js?v=7";
 import { shouldRunRenderLoop } from "./runtime.js";
 import { getTrustedProjectUrl, getTrustedProjectPageUrl } from "./security.js?v=13";
 import { createJourneyReplay, restoreJourneyReplay } from "./journey-session.js?v=1";
+import { startFinaleCelebration } from "./finale.js?v=1";
 import { getNearbyCells, distanceToCellBounds } from "./streaming.js";
 
 const $ = (id) => document.getElementById(id);
@@ -63,7 +64,7 @@ let dragging = false, lastPointer = { x: 0, y: 0 }, rafId = 0, toastTimer = 0;
 let started = false;
 let trainingMode = false;
 let clearedObstacles = new Set();
-let arcade=null,practice=null,journeyReplay=null;
+let arcade=null,practice=null,journeyReplay=null,stopFinaleConfetti=null;
 let firing=false, buttonFiring=false, aimPoint=null, centre;
 let run=null, releaseTask=null;
 let trainingCoverMeshes = [];
@@ -1163,12 +1164,36 @@ function nextStory() {
   return level?.chapters[level.chapters.indexOf(currentStory) + 1];
 }
 
+function showFinale() {
+  stopRenderLoop();
+  const panel=$("finalePanel");
+  $("intro").inert=true;
+  $("game").inert=true;
+  panel.hidden=false;
+  stopFinaleConfetti?.();
+  stopFinaleConfetti=startFinaleCelebration($("finaleConfetti"));
+  $("finaleHomeButton").focus({preventScroll:true});
+}
+
+function hideFinale() {
+  $("finalePanel").hidden=true;
+  $("intro").inert=false;
+  $("game").inert=false;
+  stopFinaleConfetti?.();
+  stopFinaleConfetti=null;
+}
+
 function continueStory() {
   if($("storyPanel").hidden || nextPage?.())return;
   const next = nextStory();
   if (next) return openChapter(next, rewardMode);
+  const finaleUnlocked = rewardMode && completed === LEVELS.length && pendingStory() === null;
   const guide = rewardMode && completed < LEVELS.length;
   closePanels();
+  if (finaleUnlocked) {
+    showFinale();
+    return;
+  }
   if (guide) playCurrent();
 }
 
@@ -1261,6 +1286,7 @@ function openChapter(id, reward=false, justCleared=false) {
     $("panelCategory").textContent=chapter.category+chapterPosition;
     $("continueButton").textContent=page+1<total?"Next page →":
       nextStory()?"Next story →":
+      reward&&completed===LEVELS.length&&!pendingStory()?"View your resume & celebrate →":
       reward&&completed<LEVELS.length?"Start Level "+(completed+1)+": "+gameNames[completed]+" →":
       !started?"Back to games":"Continue exploring";
   });
@@ -1799,6 +1825,7 @@ async function beginGame(event) {
 }
 function returnHome() {
 
+  hideFinale();
   started = false;
   stopRun();
   stopRenderLoop();
@@ -2060,6 +2087,7 @@ function boot() {
   // Home is always the first screen. Start Journey begins at Level 1; visitors
   // with existing progress can resume it using the secondary Home action.
   $("startButton").addEventListener("click", beginGame);
+  $("finaleHomeButton").addEventListener("click", returnHome);
   $("resumeButton").addEventListener("click", beginGame);
   $("cityButton").addEventListener("click",beginGame);
   gameTiles.forEach((tile,index)=>{

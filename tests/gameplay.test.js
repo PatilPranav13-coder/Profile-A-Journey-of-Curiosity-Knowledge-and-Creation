@@ -32,9 +32,10 @@ test("the changed game modules use fresh cache keys together", async () => {
   const skyway = await read("../src/skyway.js");
   const challenges = await read("../src/challenges.js");
   const progress = await read("../src/progress.js");
-  assert.match(html, /src\/game\.js\?v=16/);
+  assert.match(html, /src\/game\.js\?v=17/);
   assert.match(game, /tracker\.js\?v=13/);
   assert.match(game, /journey-session\.js\?v=1/);
+  assert.match(game, /finale\.js\?v=1/);
   assert.match(game, /challenges\.js\?v=10/);
   assert.match(game, /skyway\.js\?v=10/);
   assert.match(tracker, /progress\.js\?v=13/);
@@ -84,6 +85,26 @@ test("a saved journey has a separate Continue action, and Explore City remains a
   assert.match(game, /else if \(requestedLevel!==null && requestedLevel<completed\) startPractice\(requestedLevel\)/);
 });
 
+
+test("the final cleared story reveals the résumé finale only after every unlocked story is read", async () => {
+  const game = await read("../src/game.js");
+  const html = await read("../index.html");
+  const continuation = game.slice(game.indexOf("function continueStory()"), game.indexOf("\nfunction createProjectCards("));
+  assert.match(continuation, /rewardMode && completed === LEVELS\.length && pendingStory\(\) === null/);
+  assert.match(continuation, /if \(finaleUnlocked\)\s*\{\s*showFinale\(\)/);
+  assert.match(game, /"View your resume & celebrate →"/);
+  assert.match(game, /\$\("finaleHomeButton"\)\.addEventListener\("click", returnHome\)/);
+  assert.match(game, /function returnHome\(\)[\s\S]{0,40}hideFinale\(\)/);
+  assert.match(html, /id="finalePanel"/);
+  assert.match(html, /Congratulations,/);
+  assert.match(html, /you have explored/);
+  assert.match(html, /Pranav Patil/);
+  assert.match(html, /src="\.\/pranav\.jpg"/);
+  for (const section of ["PROFILE","EDUCATION","SELECTED RESEARCH","AI &amp; SOFTWARE","DATA &amp; PRODUCTIVITY","COMPETITIONS &amp; ACTIVITIES","TEACHING &amp; ENTREPRENEURIAL EXPERIENCE","TECHNICAL &amp; RESEARCH SKILLS"]) {
+    assert.ok(html.includes(section), "Missing résumé section: " + section);
+  }
+  assert.match(html, /finaleHomeButton/);
+});
 
 test("winning a level offers a button naming the next level's game", async () => {
   const game = await read("../src/game.js");

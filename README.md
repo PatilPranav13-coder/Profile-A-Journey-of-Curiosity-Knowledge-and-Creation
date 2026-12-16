@@ -142,3 +142,7 @@ Project cards provide a live deployment link when one is verified, plus a separa
 - Replay wins and page reads advance the temporary campaign so every level and story can be experienced in order.
 - Returning Home restores the saved campaign. **Continue saved journey** resumes its saved story or next uncompleted level.
 - Refreshing during a replay loads the original saved progress because replay changes are never written to LocalStorage.
+
+
+### Journey completion résumé finale (v0.17.0)
+After Level 5 is won and the final unlocked story has been read, the experience opens an in-theme celebration and an integrated résumé. It uses the site's existing portrait, presents the November 2026 Global Immersion résumé content as responsive HTML sections, includes project links where public repositories are available, and offers a Back to Home action. The celebration uses a short canvas confetti effect and respects reduced-motion settings.

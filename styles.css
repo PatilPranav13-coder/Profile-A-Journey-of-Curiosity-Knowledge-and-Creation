@@ -923,3 +923,106 @@ button.journey-stop:focus-visible:after{outline:2px solid var(--accent)}
   .journey-path:after{height:calc(var(--active-index)*var(--row))}
   .journey-marker{top:calc(var(--active-index)*var(--row) + (var(--row) - var(--face))/2)}
 }
+
+/* Final résumé chapter */
+.finale-screen{
+  position:fixed;inset:0;z-index:100;overflow-y:auto;overscroll-behavior:contain;
+  color:#e9f2f4;background:
+    radial-gradient(ellipse at 82% 7%,rgba(45,100,112,.34),transparent 34%),
+    radial-gradient(ellipse at 8% 45%,rgba(31,68,91,.34),transparent 37%),
+    #0a1725;scroll-behavior:smooth;
+}
+.finale-confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.finale-shell{position:relative;z-index:1;max-width:1420px;margin:0 auto;padding:25px clamp(20px,5vw,76px) 34px}
+.finale-topbar{height:48px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(211,234,236,.2);font:700 10px var(--display);letter-spacing:.16em}
+.finale-brand{display:flex;align-items:center;gap:12px}
+.finale-brand-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #a9ebd9;color:#a9ebd9;font:700 17px Georgia,serif}
+.finale-completion{display:flex;align-items:center;gap:13px;color:#a9bec5;font-size:8px}
+.finale-completion b{padding:7px 9px;border:1px solid rgba(169,235,217,.38);color:#a9ebd9}
+.finale-celebration{min-height:440px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(270px,.85fr);align-items:center;gap:40px;padding:54px 2vw 64px}
+.finale-celebration-copy{max-width:690px}
+.finale-eyebrow,.finale-section-kicker,.finale-card-kicker{font:700 9px var(--display);letter-spacing:.18em;color:#9ce6d5}
+.finale-eyebrow{display:flex;align-items:center;gap:10px}
+.finale-eyebrow span{width:27px;height:1px;background:#d1ad78}
+.finale-celebration h1{font:500 clamp(40px,5.6vw,76px)/1.02 var(--display);letter-spacing:-.065em;color:#f3f5f1;margin:22px 0 18px}
+.finale-celebration h1 em{font-family:var(--serif);font-weight:400;color:#9ce6d5}
+.finale-celebration-copy>p{max-width:570px;color:#b7c7cd;font-size:15px;line-height:1.75}
+.finale-jump{display:inline-flex;align-items:center;gap:24px;margin-top:18px;padding:13px 16px;border:1px solid rgba(169,235,217,.42);color:#b8f0e2;text-decoration:none;font:700 9px var(--display);letter-spacing:.13em}
+.finale-jump span{font-size:16px}
+.finale-portrait-wrap{position:relative;width:min(330px,78%);aspect-ratio:1;justify-self:center;display:grid;place-items:center}
+.finale-portrait-frame{position:relative;z-index:1;width:69%;aspect-ratio:1;border-radius:50%;padding:7px;background:linear-gradient(140deg,#c4a36e,#a9ebd9,#4c7888);box-shadow:0 0 70px rgba(110,224,207,.2)}
+.finale-portrait-frame img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;border:4px solid #0d1c2a}
+.finale-orbit{position:absolute;border:1px solid rgba(170,225,222,.38);border-radius:50%;inset:7%;animation:finaleOrbit 18s linear infinite}
+.finale-orbit-two{inset:0;border-style:dashed;opacity:.55;animation-direction:reverse;animation-duration:29s}
+.finale-portrait-caption{position:absolute;bottom:0;left:50%;transform:translateX(-50%);white-space:nowrap;color:#a9bec5;font:700 8px var(--display);letter-spacing:.18em}
+.finale-star{position:absolute;z-index:2;color:#c8ab78;text-shadow:0 0 18px rgba(200,171,120,.55);font-size:24px}
+.finale-star-one{top:9%;right:12%}.finale-star-two{bottom:19%;left:5%;color:#a9ebd9}
+.finale-resume{scroll-margin-top:18px}
+.finale-resume-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:28px;border-top:1px solid rgba(211,234,236,.21);border-bottom:1px solid rgba(211,234,236,.21);padding:25px 0;margin-bottom:17px}
+.finale-resume-heading h2{font:500 clamp(31px,4vw,45px)/1 var(--display);letter-spacing:-.06em;margin:11px 0 8px;color:#f4f5f0}
+.finale-resume-heading p{margin:0;color:#a9bec5;font:700 8px var(--display);letter-spacing:.14em}
+.finale-resume-heading p i{font-style:normal;color:#c5a675;padding:0 4px}
+.finale-contact{display:grid;gap:6px;text-align:right;font-size:10px;color:#c0d0d4}
+.finale-contact a{color:#b7eddf;text-decoration:none}
+.finale-contact a:hover,.finale-project-link:hover{text-decoration:underline}
+.finale-resume-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.finale-resume-card{min-width:0;padding:22px 23px;border:1px solid rgba(190,217,218,.15);background:linear-gradient(145deg,rgba(24,47,63,.86),rgba(15,34,49,.86));box-shadow:0 12px 30px rgba(0,0,0,.12)}
+.finale-profile-card,.finale-research-card,.finale-skills-card{grid-column:1/-1}
+.finale-card-kicker{color:#bfa779;font-size:8px}
+.finale-resume-card h3{font:600 21px/1.18 var(--display);letter-spacing:-.035em;color:#f0f4f2;margin:13px 0 13px}
+.finale-resume-card p,.finale-resume-card li{font-size:12px;line-height:1.72;color:#c0cdd1}
+.finale-resume-card p{margin:8px 0}
+.finale-resume-card ul{padding-left:18px;margin:10px 0}
+.finale-resume-card li{padding:3px 0}
+.finale-timeline-item{display:grid;gap:5px;padding:12px 0;border-bottom:1px solid rgba(190,217,218,.12)}
+.finale-timeline-item:last-child{border-bottom:0}
+.finale-timeline-item b{font-size:12px;color:#eff6f2}
+.finale-timeline-item span,.finale-timeline-item small{font-size:10px;line-height:1.55;color:#b3c4ca}
+.finale-timeline-item small{color:#9ce6d5}
+.finale-timeline-item i,.finale-project-meta i{font-style:normal;color:#c6a675;padding:0 3px}
+.finale-project-meta{font-size:9px!important;color:#9ce6d5!important}
+.finale-research-note{margin-top:12px!important;padding:12px 14px;background:rgba(7,18,30,.42);border-left:2px solid #c5a675;font-size:10px!important}
+.finale-research-note b{color:#e8cb96}
+.finale-private-note{display:inline-block;margin-top:9px;color:#c5a675;font:700 8px var(--display);letter-spacing:.09em}
+.finale-project-link{display:inline-block;margin-top:10px;color:#a9ebd9;text-decoration:none;font:700 9px var(--display);letter-spacing:.06em}
+.finale-skill-group{margin-top:14px}
+.finale-skill-group>b{display:block;margin-bottom:9px;color:#e8f0ed;font-size:11px}
+.finale-tags{display:flex;flex-wrap:wrap;gap:7px}
+.finale-tags span{padding:7px 9px;border:1px solid rgba(169,235,217,.2);background:rgba(4,15,25,.28);color:#c1d4d5;font-size:9px}
+.finale-footer{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-top:20px;padding:23px 0 4px;border-top:1px solid rgba(211,234,236,.2)}
+.finale-footer p{margin:8px 0 0;color:#bbcbd0;font-size:12px}
+.finale-home-button{flex:none;border:0;background:#a9ebd9;color:#102333;padding:15px 20px;font:700 11px var(--display);display:flex;align-items:center;gap:24px;transition:transform .2s,background .2s}
+.finale-home-button:hover{transform:translateY(-2px);background:#c9f6e9}
+.finale-home-button span{font-size:17px}
+@keyframes finaleOrbit{to{transform:rotate(360deg)}}
+@media(max-width:760px){
+  .finale-shell{padding:15px 16px 25px}
+  .finale-celebration{grid-template-columns:minmax(0,1fr) 180px;gap:12px;min-height:360px;padding:37px 0 45px}
+  .finale-celebration h1{font-size:clamp(35px,7vw,53px)}
+  .finale-celebration-copy>p{font-size:12px}
+  .finale-portrait-wrap{width:180px}
+  .finale-resume-heading{align-items:flex-start;flex-direction:column}
+  .finale-contact{text-align:left;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  .finale-completion{font-size:6px;gap:6px}
+  .finale-completion b{font-size:7px}
+  .finale-topbar{font-size:8px;letter-spacing:.1em}
+  .finale-celebration{grid-template-columns:1fr;gap:26px;padding:35px 2px 42px}
+  .finale-celebration-copy{order:1}
+  .finale-portrait-wrap{order:0;width:170px;justify-self:start;margin-left:12px}
+  .finale-portrait-caption{font-size:6px}
+  .finale-celebration h1{font-size:clamp(39px,11vw,54px)}
+  .finale-celebration-copy>p{font-size:12px}
+  .finale-resume-grid{grid-template-columns:1fr}
+  .finale-profile-card,.finale-research-card,.finale-skills-card{grid-column:auto}
+  .finale-resume-card{padding:18px}
+  .finale-contact{grid-template-columns:1fr}
+  .finale-footer{align-items:flex-start;flex-direction:column}
+  .finale-home-button{width:100%;justify-content:space-between}
+}
+@media(prefers-reduced-motion:reduce){
+  .finale-orbit{animation:none!important}
+  .finale-jump,.finale-home-button{transition:none!important}
+  .finale-confetti{display:none!important}
+}
