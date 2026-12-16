@@ -1173,7 +1173,7 @@ function openChapter(id, reward=false, justCleared=false) {
       viewedPages.add(key);
       saveProgress();
     }
-    const progress=updateTracks(earned(),viewedPages,justCleared);
+    const progress=updateTracks(earned(),viewedPages,justCleared,activeJourneyLevel);
     justCleared=false;
     const {seen,total:pages}=progress.levels[index];
     $("storyProgress").textContent=seen+" / "+pages+" pages viewed";
@@ -1252,7 +1252,7 @@ function openJournal() {
   note.className = "journal-note";
   note.textContent = trainingMode ? "Return to the plaza to read unlocked stories." : "Complete each task to read its stories and unlock the next level.";
   content.append(note);
-  updateTracks(earned(),viewedPages);
+  updateTracks(earned(),viewedPages,false,activeJourneyLevel);
   $("journalPanel").hidden = false;
   stopRenderLoop();
   $("journalPanel").querySelector(".panel-close").focus();
@@ -1563,14 +1563,16 @@ function pendingStory() {
 }
 
 function refreshMenu(){
-  activeJourneyLevel = Math.min(completed, LEVELS.length - 1);
   const pending = pendingStory();
+  activeJourneyLevel = pending
+    ? Math.max(0, LEVELS.findIndex(level => level.chapters.includes(pending)))
+    : Math.min(completed, LEVELS.length - 1);
   const index=completed===LEVELS.length?0:completed;
   const resume=(index===0&&stars>0)||(index===4&&clearedObstacles.size>0);
   setStartButtonLabel(pending ? "Continue story · " + chapters.find(chapter=>chapter.id===pending).name :
     (completed===LEVELS.length?"Replay ":resume?"Resume ":"Play ")+gameNames[index]);
   updateTracks(completed,viewedPages,false,activeJourneyLevel);
-  $("cityButton").hidden=completed===0||Boolean(lite);
+  $("cityButton").hidden=completed===0||Boolean(lite)||Boolean(pending);
   gameTiles.forEach((tile,i)=>{
     const current=i===completed;
     const locked=i>completed;
@@ -1952,7 +1954,8 @@ function boot() {
   window.addEventListener("keydown",event=>{
     if(!started && event.code==="Escape" && !$("storyPanel").hidden)closePanels();
   });
-  // Only a deliberate game or city launch can request WebGL.
+  // A fresh visit opens directly on the first game; the button remains available
+  // when a visitor returns home or the journey has already been completed.
   $("startButton").addEventListener("click", beginGame);
   $("cityButton").addEventListener("click",beginGame);
   gameTiles.forEach((tile,index)=>{
