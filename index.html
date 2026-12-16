@@ -9,9 +9,25 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <title>The Pranav Experience — A Journey of Curiosity</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-  <link rel="stylesheet" href="./styles.css?v=10">
+  <link rel="stylesheet" href="./styles.css?v=11">
 </head>
 <body>
+  <aside id="journeyRail" class="journey-rail" aria-label="Game level progression">
+    <a class="rail-brand" href="#" aria-label="The Pranav Experience">
+      <span class="brand-mark">P.</span><span>THE PRANAV<br>EXPERIENCE</span>
+    </a>
+    <div class="rail-heading">
+      <span class="rail-eyebrow">THE JOURNEY</span>
+      <strong>Five levels.<br>Seven stories.</strong>
+    </div>
+    <div id="menuTrack" class="journey-track" role="group" aria-label="All five game levels"></div>
+    <div class="rail-progress">
+      <span id="menuProgress">0 / 5 levels complete</span>
+      <span id="readProgress">0 / 7 stories read</span>
+    </div>
+    <div class="rail-footer"><span class="rail-live-dot"></span> GAME <span>→</span> STORY <span>→</span> NEXT GAME</div>
+  </aside>
+
   <main id="app">
     <section id="intro" class="intro-screen">
       <div class="intro-grain"></div>
@@ -26,10 +42,10 @@
       <div class="intro-content">
         <div class="eyebrow"><span class="eyebrow-line"></span> PUNE, INDIA <span class="eyebrow-dot">•</span> A DIGITAL EXPLORATION</div>
         <h1>A journey of <em>curiosity,</em> knowledge and creation.</h1>
-        <p class="intro-copy">Play five games to uncover seven stories about me. Each win opens the next level.</p>
+        <p class="intro-copy">Play a game, discover the story behind it, then move on to the next challenge.</p>
         <p id="liteNotice" role="status" hidden>2D games are active. Reload to try the 3D city again.</p>
         <div class="intro-actions">
-          <button id="startButton" class="button button-primary">Play Skyway <span aria-hidden="true">▶</span></button>
+          <button id="startButton" class="button button-primary">Start Level 1 <span aria-hidden="true">▶</span></button>
           <button type="button" id="cityButton" class="city-link" hidden>Explore city</button>
         </div>
       </div>
@@ -43,47 +59,7 @@
         <div class="art-caption">01 / THE BEGINNING</div>
       </div>
       </div>
-      <section id="levelMenu" aria-labelledby="gameListTitle">
-        <section class="journey-band" aria-labelledby="journeyTitle">
-          <div class="journey-summary">
-            <h2 id="journeyTitle">Your journey</h2>
-            <span id="menuProgress">0 / 5 levels complete</span>
-            <span id="readProgress">0 / 7 stories read</span>
-          </div>
-          <div id="menuTrack" class="journey-track" role="group"></div>
-        </section>
-        <div class="menu-heading">
-          <h2 id="gameListTitle">Choose a game</h2>
-          <span id="trackHint">Win each game to unlock its stories.</span>
-        </div>
-        <div class="game-list">
-          <button type="button" data-level="0" class="level-tile">
-            <canvas width="360" height="180" aria-hidden="true"></canvas>
-            <span class="tile-body"><span class="tile-index">Level 1</span><strong>The Beginning</strong><small>Skyway</small></span>
-            <span class="tile-action">Play</span>
-          </button>
-          <button type="button" data-level="1" class="level-tile" disabled>
-            <canvas width="360" height="180" aria-hidden="true"></canvas>
-            <span class="tile-body"><span class="tile-index">Level 2</span><strong>The Academy</strong><small>Orbit Match</small></span>
-            <span class="tile-action">Locked</span>
-          </button>
-          <button type="button" data-level="2" class="level-tile" disabled>
-            <canvas width="360" height="180" aria-hidden="true"></canvas>
-            <span class="tile-body"><span class="tile-index">Level 3</span><strong>Research & Innovation</strong><small>Power Grid</small></span>
-            <span class="tile-action">Locked</span>
-          </button>
-          <button type="button" data-level="3" class="level-tile" disabled>
-            <canvas width="360" height="180" aria-hidden="true"></canvas>
-            <span class="tile-body"><span class="tile-index">Level 4</span><strong>The Archive</strong><small>Echo Chamber</small></span>
-            <span class="tile-action">Locked</span>
-          </button>
-          <button type="button" data-level="4" class="level-tile" disabled>
-            <canvas width="360" height="180" aria-hidden="true"></canvas>
-            <span class="tile-body"><span class="tile-index">Level 5</span><strong>Inner Strength</strong><small>Pulse Arena</small></span>
-            <span class="tile-action">Locked</span>
-          </button>
-        </div>
-      </section>
+      <p class="intro-flow-note">Each level begins with a game. Winning reveals its story, then the next game unlocks.</p>
       <noscript>Turn on JavaScript in your browser to play the games.</noscript>
     </section>
 
@@ -166,7 +142,6 @@
       <article class="panel-card">
         <button class="panel-close" data-close="true" aria-label="Close panel">×</button>
         <div class="panel-index" id="panelIndex">CHAPTER 01</div>
-        <div id="storyTrack" class="journey-track" role="group"></div>
         <div class="story-caption">
           <div class="panel-category" id="panelCategory">THE BEGINNING</div>
           <span id="storyProgress"></span>
@@ -203,7 +178,6 @@
       <article class="panel-card journal-card">
         <button class="panel-close" data-close="true" aria-label="Close journal">×</button>
         <div class="panel-index" id="journalProgress">0 of 5 levels complete</div>
-        <div id="journalTrack" class="journey-track" role="group"></div>
         <h2 id="journalTitle">What you've discovered</h2>
         <div id="journalContent" class="journal-content"></div>
       </article>
@@ -222,6 +196,6 @@
     </div>
     <div id="errorMessage" class="error-message" hidden> The 3D world could not be loaded. Check your internet connection, confirm WebGL is enabled, and refresh the page.</div>
   </main>
-  <script type="module" src="./src/game.js?v=10"></script>
+  <script type="module" src="./src/game.js?v=11"></script>
 </body>
 </html>
