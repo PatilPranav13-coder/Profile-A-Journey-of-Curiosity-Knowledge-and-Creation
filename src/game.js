@@ -1,9 +1,9 @@
-import { makeTrackers } from "./tracker.js?v=11";
+import { makeTrackers } from "./tracker.js?v=12";
 import { drawCover } from "./covers.js?v=9";
 import { configureSurfaces, finish, bevel } from "./surfaces.js?v=7";
 import { promenade, nightGlow, poolDetails } from "./town.js?v=7";
 import { showPages, postcard } from "./album.js?v=10";
-import { mountTask, chime } from "./challenges.js?v=9";
+import { mountTask, chime } from "./challenges.js?v=10";
 import { skyRun } from "./skyway.js?v=10";
 import { createArcade } from "./arcade.js?v=8";
 
