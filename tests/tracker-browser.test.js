@@ -26,12 +26,8 @@ test("Play through every level on the public GitHub Pages URL and verify all sto
     const errors = [];
     page.on("pageerror", e => { errors.push(e.message); console.log("Error:",e.stack); });
     page.on("console", e => { if (e.type()==="error") console.log("Browser error",e.text().slice(0,500)); });
-    await page.route(site+"**",route=>{
-      const path = new URL(route.request().url()).pathname.slice(new URL(site).pathname.length) || "index.html";
-      const mime={"js":"text/javascript","html":"text/html","css":"text/css","svg":"image/svg+xml","jpg":"image/jpeg"}[path.split(".").pop()];
-      if(!mime || !/^(index\.html|pranav\.jpg|styles\.css|favicon\.svg|src\/[a-z]+\.js)$/.test(path))return route.abort();
-      return route.fulfill({path,contentType:mime});
-    });
+    // Observe the Three.js scene in this browser only. The page and scripts are
+    // served directly from Pages. No routing, save edits or manual unlocks.
     await page.addInitScript(() => {
       window.__THREE_DEVTOOLS__ = new EventTarget();
       window.__THREE_DEVTOOLS__.addEventListener("observe", ({ detail: scene }) => {
@@ -79,13 +75,24 @@ test("Play through every level on the public GitHub Pages URL and verify all sto
         return [center(el.querySelector(".journey-marker")),center(el.querySelectorAll(".journey-pin")[n]),el.querySelector("img").naturalWidth];
       },n);
       assert.ok(Math.abs(pos[0]-pos[1])<1.5 && pos[2]>0,"photo at new level "+n+" "+pos);
-      console.log("Tracker stopped at",n,await $("#storyProgress").innerText());
+      const motion=await page.evaluate(()=>window.markerSteps.slice(-2));
+      console.log("Tracker motion at",n,JSON.stringify(motion),await $("#storyProgress").innerText());
+      assert.deepEqual(motion.map(m=>m[0]),["transitionstart","transitionend"]);
+      assert.ok(motion[1][1]>motion[0][1]+6,"Marker travelled forward");
+      assert.equal(await $("#journalButton").getAttribute("aria-label"),"Open Journal · "+n+" of 5 levels complete");
     };
     const next = async () => {
       await finishPages(); await $("#continueButton").click();
       await page.waitForSelector("#puzzlePanel:visible, #missionHud:visible",{timeout:6000});
       console.log("Menu continued directly to the next game");
     };
+    await page.addInitScript(()=>{
+      window.markerSteps=[];
+      for (const e of ["transitionstart","transitionend","transitioncancel"])document.addEventListener(e,event=>{
+        if(event.target.matches("#storyTrack .journey-marker") && event.propertyName==="left")
+          window.markerSteps.push([e,event.target.getBoundingClientRect().x]);
+      });
+    });
     const response = await page.goto(site);
     assert.equal(response.status(),200);
     assert.equal(page.url(),site);
