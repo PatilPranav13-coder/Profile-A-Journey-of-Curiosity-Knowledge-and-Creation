@@ -5,7 +5,7 @@ Explore a 3D city, solve five challenges in sequence and unlock seven stories ab
 
 [Open the games](https://patilpranav13-coder.github.io/Profile-A-Journey-of-Curiosity-Knowledge-and-Creation/)
 
-Choose **Start Journey** on the home page to enter the 3D city. Walk into the Beginning pavilion and interact with its glowing portal to start Skyway. Later challenges begin at their active pavilions. Winning a challenge unlocks its story; all stories assigned to that level must be read before the next game unlocks. **Replay** opens a cleared game without changing saved progress. The **Games** button returns home.
+Choose **Start Journey** on the home page to begin again from Level 1. If a saved journey already exists, Home also offers **Continue saved journey**; choosing a new journey asks before resetting old progress. Walk into the Beginning pavilion and interact with its glowing portal to start Skyway. Later challenges begin at their active pavilions. Winning a challenge unlocks its story; all stories assigned to that level must be read before the next game unlocks. **Replay** opens a cleared game without changing saved progress. The **Games** button returns home.
 
 ### Your journey
 

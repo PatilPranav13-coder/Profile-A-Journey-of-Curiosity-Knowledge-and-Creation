@@ -1235,7 +1235,7 @@ function openChapter(id, reward=false, justCleared=false) {
     $("panelCategory").textContent=chapter.category+chapterPosition;
     $("continueButton").textContent=page+1<total?"Next page →":
       nextStory()?"Next story →":
-      reward&&completed<LEVELS.length?"Play "+gameNames[completed]+" →":
+      reward&&completed<LEVELS.length?"Start Level "+(completed+1)+": "+gameNames[completed]+" →":
       !started?"Back to games":"Continue exploring";
   });
   panel.querySelector(".panel-card").scrollTop=0;
@@ -1627,16 +1627,14 @@ function pendingStory() {
 }
 
 function refreshMenu(){
-  // Home is the opening point of the experience, even when a returning
-  // visitor has an unfinished story saved. Resume that story after Start Journey.
+  const pending = pendingStory();
+  // The main action always starts a new run from Level 1. Saved progress is
+  // still available through the secondary Continue saved journey action.
   activeJourneyLevel = 0;
-  const index=completed===LEVELS.length?0:completed;
-  const resume=(index===0&&stars>0)||(index===4&&clearedObstacles.size>0);
-  setStartButtonLabel(pending ? "Continue story · " + chapters.find(chapter=>chapter.id===pending).name :
-    completed===0 ? (resume ? "Resume Skyway" : "Start Journey") :
-    (completed===LEVELS.length?"Replay ":resume?"Resume ":"Play ")+gameNames[index]);
+  setStartButtonLabel("Start Journey");
+  $("cityButton").textContent = pending ? "Continue saved story" : "Continue saved journey";
+  $("cityButton").hidden = completed === 0;
   updateTracks(completed,viewedPages,false,activeJourneyLevel,{stars});
-  $("cityButton").hidden=completed===0||Boolean(lite)||Boolean(pending);
   gameTiles.forEach((tile,i)=>{
     const current=i===completed;
     const locked=i>completed;
@@ -1648,14 +1646,26 @@ function refreshMenu(){
     tile.title=locked?"Clear "+gameNames[i-1]+" to unlock":state+" "+gameNames[i];
   });
 }
-
 async function importEngine(){
   return await import(THREE_MODULE_URL);
 }
 
 async function beginGame(event) {
   const source=event?.currentTarget;
-  const city=source===$("cityButton");
+  const isNewJourney = source === $("startButton");
+  if (isNewJourney && completed > 0) {
+    const approved = window.confirm(
+      "Start a new journey from Level 1? Your saved game and story progress will be reset. Choose Cancel to keep it and use Continue saved journey instead."
+    );
+    if (!approved) return;
+    completed = 0;
+    stars = 0;
+    clearedObstacles.clear();
+    viewedPages.clear();
+    activeJourneyLevel = 0;
+    saveProgress();
+    refreshMenu();
+  }
   const index=source?.hasAttribute("data-level")?Number(source.dataset.level):
     completed===LEVELS.length?0:completed;
   if(!Number.isInteger(index)||index<0||index>completed||!LEVELS[index]||started||anyPanelOpen())return;
@@ -1726,9 +1736,8 @@ async function beginGame(event) {
       clearKeys();
       updateProgress();
       updateMissionHud();
-      const resumeStory = city ? null : pendingStory();
-      if (city && !lite) approachLevel();
-      else if (resumeStory) openChapter(resumeStory, true, false);
+      const resumeStory = pendingStory();
+      if (resumeStory) openChapter(resumeStory, true, false);
       else if (index < completed) startPractice(index);
       else playCurrent();
       startRenderLoop();
@@ -2018,8 +2027,8 @@ function boot() {
   window.addEventListener("keydown",event=>{
     if(!started && event.code==="Escape" && !$("storyPanel").hidden)closePanels();
   });
-  // A fresh visit opens directly on the first game; the button remains available
-  // when a visitor returns home or the journey has already been completed.
+  // Home is always the first screen. Start Journey begins at Level 1; visitors
+  // with existing progress can resume it using the secondary Home action.
   $("startButton").addEventListener("click", beginGame);
   $("cityButton").addEventListener("click",beginGame);
   gameTiles.forEach((tile,index)=>{

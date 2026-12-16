@@ -32,7 +32,7 @@ test("the changed game modules use fresh cache keys together", async () => {
   const skyway = await read("../src/skyway.js");
   const challenges = await read("../src/challenges.js");
   const progress = await read("../src/progress.js");
-  assert.match(html, /src\/game\.js\?v=14/);
+  assert.match(html, /src\/game\.js\?v=15/);
   assert.match(game, /tracker\.js\?v=13/);
   assert.match(game, /challenges\.js\?v=10/);
   assert.match(game, /skyway\.js\?v=10/);
@@ -53,4 +53,27 @@ test("the 3D journey enters each active pavilion before launching its challenge"
   assert.match(play, /approachLevel\(\)/);
   assert.match(play, /if \(lite\)\s*\{[\s\S]*?openTask\(\)/);
   assert.match(game, /function openChapter\(id, reward=false, justCleared=false\)[\s\S]{0,180}!canOpenChapter\(id,earned\(\)\)/);
+});
+
+
+
+test("Start Journey always begins at Level 1 and saved progress has a separate resume action", async () => {
+  const game = await read("../src/game.js");
+  const home = game.slice(game.indexOf("function refreshMenu()"), game.indexOf("\nasync function importEngine()"));
+  const start = game.slice(game.indexOf("async function beginGame(event)"), game.indexOf("\nfunction showBootError("));
+  assert.match(home, /const pending = pendingStory\(\)/);
+  assert.match(home, /activeJourneyLevel = 0;/);
+  assert.match(home, /setStartButtonLabel\("Start Journey"\)/);
+  assert.match(home, /cityButton"\)\.hidden = completed === 0/);
+  assert.match(start, /source === \$\("startButton"\)/);
+  assert.match(start, /window\.confirm\([\s\S]*?Start a new journey from Level 1/);
+  assert.match(start, /completed = 0;[\s\S]*?stars = 0;[\s\S]*?clearedObstacles\.clear\(\);[\s\S]*?viewedPages\.clear\(\);[\s\S]*?saveProgress\(\)/);
+  assert.match(start, /const resumeStory = pendingStory\(\)/);
+});
+
+test("winning a level offers a button naming the next level's game", async () => {
+  const game = await read("../src/game.js");
+  assert.match(game, /openChapter\(level\.chapters\[0\], !replay, !replay\)/);
+  assert.match(game, /Start Level \+"\+\(completed\+1\)\+\": \+"\+gameNames\[completed\]/);
+  assert.match(game, /if \(guide\) playCurrent\(\)/);
 });
