@@ -1,5 +1,5 @@
 import { chapters } from "./content.js";
-import { LEVELS, readingProgress } from "./progress.js?v=11";
+import { LEVELS, readingProgress } from "./progress.js?v=12";
 
 function node(tag, className, text="") {
   const element = document.createElement(tag);
