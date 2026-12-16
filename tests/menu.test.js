@@ -27,7 +27,7 @@ test("the experience lands on Home and waits for an explicit Start Journey click
   assert.match(homeMenu, /updateTracks\(completed,viewedPages,false,activeJourneyLevel/);
   assert.match(homeMenu, /activeJourneyLevel = 0;/);
   assert.match(homeMenu, /resumeButton/);
-  assert.doesNotMatch(homeMenu, /pending\s*\?/);
+  assert.match(homeMenu, /const pending = pendingStory\(\)/);
 
 });
 
