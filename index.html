@@ -9,7 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <title>The Pranav Experience — A Journey of Curiosity</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-  <link rel="stylesheet" href="./styles.css?v=9">
+  <link rel="stylesheet" href="./styles.css?v=10">
 </head>
 <body>
   <main id="app">
@@ -26,7 +26,7 @@
       <div class="intro-content">
         <div class="eyebrow"><span class="eyebrow-line"></span> PUNE, INDIA <span class="eyebrow-dot">•</span> A DIGITAL EXPLORATION</div>
         <h1>A journey of <em>curiosity,</em> knowledge and creation.</h1>
-        <p class="intro-copy">Play five games to unlock seven stories about me. Finish each level to open the next.</p>
+        <p class="intro-copy">Play five games to uncover seven stories about me. Each win opens the next level.</p>
         <p id="liteNotice" role="status" hidden>2D games are active. Reload to try the 3D city again.</p>
         <div class="intro-actions">
           <button id="startButton" class="button button-primary">Play Skyway <span aria-hidden="true">▶</span></button>
@@ -44,34 +44,42 @@
       </div>
       </div>
       <section id="levelMenu" aria-labelledby="gameListTitle">
+        <section class="journey-band" aria-labelledby="journeyTitle">
+          <div class="journey-summary">
+            <h2 id="journeyTitle">Your journey</h2>
+            <span id="menuProgress">0 / 5 levels complete</span>
+            <span id="readProgress">0 / 7 stories read</span>
+          </div>
+          <div id="menuTrack" class="journey-track" role="group"></div>
+        </section>
         <div class="menu-heading">
           <h2 id="gameListTitle">Choose a game</h2>
-          <span id="menuProgress">0 / 5 CLEARED</span>
+          <span id="trackHint">Win each game to unlock its stories.</span>
         </div>
         <div class="game-list">
           <button type="button" data-level="0" class="level-tile">
             <canvas width="360" height="180" aria-hidden="true"></canvas>
-            <span class="tile-body"><span class="tile-index">01</span><strong>Skyway</strong><small>Run and jump</small></span>
+            <span class="tile-body"><span class="tile-index">Level 1</span><strong>The Beginning</strong><small>Skyway</small></span>
             <span class="tile-action">Play</span>
           </button>
           <button type="button" data-level="1" class="level-tile" disabled>
             <canvas width="360" height="180" aria-hidden="true"></canvas>
-            <span class="tile-body"><span class="tile-index">02</span><strong>Orbit Match</strong><small>Find the pairs</small></span>
+            <span class="tile-body"><span class="tile-index">Level 2</span><strong>The Academy</strong><small>Orbit Match</small></span>
             <span class="tile-action">Locked</span>
           </button>
           <button type="button" data-level="2" class="level-tile" disabled>
             <canvas width="360" height="180" aria-hidden="true"></canvas>
-            <span class="tile-body"><span class="tile-index">03</span><strong>Power Grid</strong><small>Connect the tiles</small></span>
+            <span class="tile-body"><span class="tile-index">Level 3</span><strong>Research & Innovation</strong><small>Power Grid</small></span>
             <span class="tile-action">Locked</span>
           </button>
           <button type="button" data-level="3" class="level-tile" disabled>
             <canvas width="360" height="180" aria-hidden="true"></canvas>
-            <span class="tile-body"><span class="tile-index">04</span><strong>Echo Chamber</strong><small>Repeat the notes</small></span>
+            <span class="tile-body"><span class="tile-index">Level 4</span><strong>The Archive</strong><small>Echo Chamber</small></span>
             <span class="tile-action">Locked</span>
           </button>
           <button type="button" data-level="4" class="level-tile" disabled>
             <canvas width="360" height="180" aria-hidden="true"></canvas>
-            <span class="tile-body"><span class="tile-index">05</span><strong>Pulse Arena</strong><small>Beat four waves</small></span>
+            <span class="tile-body"><span class="tile-index">Level 5</span><strong>Inner Strength</strong><small>Pulse Arena</small></span>
             <span class="tile-action">Locked</span>
           </button>
         </div>
@@ -85,7 +93,7 @@
         <a class="game-brand" href="#" id="homeButton" aria-label="Back to games"><span class="brand-mark">P.</span><span>Games</span></a>
         <div class="world-label"><span class="live-dot"></span><span id="locationName">THE CITY OF CURIOSITY</span></div>
         <div class="toolbar"><button class="icon-button" id="soundButton" aria-label="Game sound" aria-pressed="false">♪ Off</button><button class="theme-toggle icon-button" type="button" aria-label="Switch theme">☾</button>
-        <button class="icon-button" id="journalButton" aria-label="Open journal" title="Journal">☷</button></div>
+        <button class="icon-button" id="journalButton" aria-label="Open journal" title="Journal"><img src="./pranav.jpg" alt="" width="25" height="25"><span id="hudCount">0/5</span></button></div>
       </header>
 
       <aside class="quest-card">
@@ -158,7 +166,11 @@
       <article class="panel-card">
         <button class="panel-close" data-close="true" aria-label="Close panel">×</button>
         <div class="panel-index" id="panelIndex">CHAPTER 01</div>
-        <div class="panel-category" id="panelCategory">THE BEGINNING</div>
+        <div id="storyTrack" class="journey-track" role="group"></div>
+        <div class="story-caption">
+          <div class="panel-category" id="panelCategory">THE BEGINNING</div>
+          <span id="storyProgress"></span>
+        </div>
         <h2 id="panelTitle">Where the story begins</h2>
         <div class="panel-divider"></div>
         <div id="panelBody" class="panel-body"></div>
@@ -190,8 +202,8 @@
       <div class="panel-backdrop" data-close="true"></div>
       <article class="panel-card journal-card">
         <button class="panel-close" data-close="true" aria-label="Close journal">×</button>
-        <div class="panel-index">FIELD NOTES · YOUR PROGRESS</div>
-        <div class="panel-category">THE EXPLORER'S JOURNAL</div>
+        <div class="panel-index" id="journalProgress">0 of 5 levels complete</div>
+        <div id="journalTrack" class="journey-track" role="group"></div>
         <h2 id="journalTitle">What you've discovered</h2>
         <div id="journalContent" class="journal-content"></div>
       </article>
@@ -210,6 +222,6 @@
     </div>
     <div id="errorMessage" class="error-message" hidden> The 3D world could not be loaded. Check your internet connection, confirm WebGL is enabled, and refresh the page.</div>
   </main>
-  <script type="module" src="./src/game.js?v=9"></script>
+  <script type="module" src="./src/game.js?v=10"></script>
 </body>
 </html>

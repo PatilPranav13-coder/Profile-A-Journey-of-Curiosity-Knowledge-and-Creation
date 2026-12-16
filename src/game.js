@@ -1,7 +1,8 @@
+import { makeTrackers } from "./tracker.js?v=10";
 import { drawCover } from "./covers.js?v=9";
 import { configureSurfaces, finish, bevel } from "./surfaces.js?v=7";
 import { promenade, nightGlow, poolDetails } from "./town.js?v=7";
-import { showPages, postcard } from "./album.js?v=6";
+import { showPages, postcard } from "./album.js?v=10";
 import { mountTask, chime } from "./challenges.js?v=9";
 import { skyRun } from "./skyway.js?v=9";
 import { createArcade } from "./arcade.js?v=8";
@@ -11,8 +12,8 @@ const THREE_MODULE_URL = "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three
 import { chapters, projects } from "./content.js";
 import {
   LEVELS, STAR_COUNT, INNER_OBSTACLES, advance,
-  parseProgressPayload, normaliseProgress, canOpenChapter, canEnterTrainingGround
-} from "./progress.js?v=8";
+  parseProgressPayload, normaliseProgress, canOpenChapter, canEnterTrainingGround, pageKey
+} from "./progress.js?v=10";
 import { createSky, detailPavilion, dressExplorer } from "./scenery.js?v=7";
 import { shouldRunRenderLoop } from "./runtime.js";
 import { getTrustedProjectUrl } from "./security.js";
@@ -50,6 +51,9 @@ let engineLoadMs = 0;
 let worldBuildMs = 0;
 let markerObjects = [], interactive = [], keys = Object.create(null);
 let completed = 0, stars = 0, sky;
+let viewedPages=new Set(), updateTracks, nextPage=null, menuFocus=null;
+const earned=()=>practice?.completed ?? completed;
+const levelLabel=index=>"Level "+(index+1)+" · "+LEVELS[index].name;
 let yaw = 0, pitch = 0.2;
 let currentStory = null, rewardMode = false, taskSession = 0;
 let dragging = false, lastPointer = { x: 0, y: 0 }, rafId = 0, toastTimer = 0;
@@ -90,7 +94,7 @@ function saveProgress() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       tasks: LEVELS.slice(0, completed).map(level => level.id),
-      clearedObstacles: [...clearedObstacles], stars
+      clearedObstacles: [...clearedObstacles], stars, viewedPages:[...viewedPages]
     }));
   } catch {
     showToast("Your progress will last for this session.");
@@ -880,7 +884,7 @@ function enterTrainingGround() {
   trainingMode=true;
   if(lite){
     arcade=lite.arena(INNER_OBSTACLES,clearedObstacles,botCleared);
-    $("locationName").textContent="PULSE ARENA · 2D";
+    $("locationName").textContent=levelLabel(4)+" · 2D";
     updateMissionHud();
     arcade.tick(0);
     startRenderLoop();
@@ -895,7 +899,7 @@ function enterTrainingGround() {
   scene.fog.far=73;
   createTrainingArena();
   updateMissionHud();
-  $("locationName").textContent="PULSE ARENA";
+  $("locationName").textContent=levelLabel(4);
   arcade.tick(0,false);
   renderer.render(scene,camera);
 }
@@ -967,19 +971,16 @@ function restorePractice(){
   if(started)approachLevel();
 }
 
-function levelNumber(index) {
-  return String(index + 1).padStart(2,"0");
-}
-
 function updateProgress() {
   const next = LEVELS[completed];
+  updateTracks(earned(),viewedPages);
   $("quitPractice").hidden=!practice;
   $("game").classList.toggle("practising",Boolean(practice));
   if (environmentReady && !lite) {
     scene.getObjectByName("archive-label").visible = completed === 3;
     scene.getObjectByName("strength-gate").visible = completed === 4;
   }
-  $("questTitle").textContent = next ? "Level " + levelNumber(completed) + " · " + next.name : "Journey complete";
+  $("questTitle").textContent = next ? levelLabel(completed) : "Journey complete";
   $("questDescription").textContent = next
     ? (lite?"Select Play to open this challenge in 2D.":next.instruction)
     : "All seven stories are yours. Revisit them in the journal.";
@@ -997,7 +998,7 @@ function approachLevel() {
   if(completed===0){
     $("game").classList.add("running-course");
     $("runHud").hidden=false;
-    $("locationName").textContent=lite?"01  /  SKYWAY · 2D":"01  /  SKYWAY";
+    $("locationName").textContent=levelLabel(0)+(lite?" · 2D":"");
     run=skyRun(THREE,renderer,{player,rig:playerRig,limbs:[leftLeg,rightLeg,leftArm,rightArm]},
       stars,bankSector,disposeObjectTree);
     updateProgress();
@@ -1039,7 +1040,7 @@ function finishLevel(task, result) {
   else saveProgress();
   updateProgress();
   chime(530,1450,.45);
-  openChapter(level.chapters[0], !replay);
+  openChapter(level.chapters[0], !replay, !replay);
   return true;
 }
 
@@ -1076,12 +1077,13 @@ function releasePuzzle(){
 
 function nextStory() {
   const level = LEVELS.find(l => l.chapters.includes(currentStory));
-  return rewardMode && level?.chapters[level.chapters.indexOf(currentStory) + 1];
+  return level?.chapters[level.chapters.indexOf(currentStory) + 1];
 }
 
 function continueStory() {
+  if($("storyPanel").hidden || nextPage?.())return;
   const next = nextStory();
-  if (next) return openChapter(next, true);
+  if (next) return openChapter(next, rewardMode);
   const guide = rewardMode && completed < LEVELS.length;
   closePanels();
   if (guide) playCurrent();
@@ -1135,29 +1137,55 @@ function createProjectCards(container) {
   container.appendChild(grid);
 }
 
-function openChapter(id, reward = false) {
-  const chapter = chapters.find(entry => entry.id === id);
-  if (!chapter || !canOpenChapter(id, completed)) return;
+// Menu, journal, rewards and city interactions all enter through this gate.
+function openChapter(id, reward=false, justCleared=false) {
+  const chapter=chapters.find(entry=>entry.id===id);
+  if(!chapter || !canOpenChapter(id,earned()))return;
   clearKeys();
-  currentStory = id;
-  rewardMode = reward;
-  const index = LEVELS.findIndex(level => level.chapters.includes(id));
-  $("panelIndex").textContent = "LEVEL " + levelNumber(index) + (reward ? " CLEARED" : " · JOURNAL");
-  $("continueButton").textContent = nextStory() ? "Next story →" :
-    (reward && completed < LEVELS.length ? "Play " + gameNames[completed] + " →" : "Continue exploring");
-  $("panelCategory").textContent = chapter.category;
-  $("panelTitle").textContent = chapter.title;
-  $("panelFootnote").textContent = chapter.footnote || "A CHAPTER IN AN ONGOING JOURNEY";
-
-  const body = $("panelBody");
-  body.replaceChildren();
-  showPages(body,chapter,createProjectCards);
-
+  currentStory=id;
+  rewardMode=reward;
+  const index=LEVELS.findIndex(level=>level.chapters.includes(id));
+  const level=LEVELS[index];
+  const panel=$("storyPanel");
+  $("panelIndex").textContent=levelLabel(index)+(reward?" · Cleared":"");
+  $("panelCategory").textContent=chapter.category;
+  $("panelTitle").textContent=chapter.title;
+  $("panelFootnote").textContent=chapter.footnote||"A CHAPTER IN AN ONGOING JOURNEY";
   $("panelLinks").replaceChildren();
-  $("storyPanel").hidden = false;
-  $("storyPanel").querySelector(".panel-card").scrollTop = 0;
+  const body=$("panelBody");
+  body.replaceChildren();
+  panel.hidden=false;
+  $("intro").inert=true;
+  $("game").inert=true;
   stopRenderLoop();
-  $("storyPanel").querySelector(".panel-close").focus();
+  nextPage=showPages(body,chapter,createProjectCards,(page,total)=>{
+    if(panel.hidden || currentStory!==id || !canOpenChapter(id,earned()))return;
+    const key=pageKey(id,page);
+    if(!viewedPages.has(key)){
+      viewedPages.add(key);
+      saveProgress();
+    }
+    const progress=updateTracks(earned(),viewedPages,justCleared);
+    justCleared=false;
+    const {seen,total:pages}=progress.levels[index];
+    $("storyProgress").textContent=seen+" / "+pages+" pages viewed";
+    const storyNumber=level.chapters.indexOf(id)+1;
+    const chapterPosition=level.chapters.length>1?" · Story "+storyNumber+" of "+level.chapters.length:"";
+    $("panelCategory").textContent=chapter.category+chapterPosition;
+    $("continueButton").textContent=page+1<total?"Next page →":
+      nextStory()?"Next story →":
+      reward&&completed<LEVELS.length?"Play "+gameNames[completed]+" →":
+      !started?"Back to games":"Continue exploring";
+  });
+  panel.querySelector(".panel-card").scrollTop=0;
+  panel.querySelector(".panel-close").focus({preventScroll:true});
+}
+
+function readFromMenu(index){
+  const level=LEVELS[index];
+  if(started || startupPromise || anyPanelOpen() || !level || !canOpenChapter(level.chapters[0],completed))return;
+  menuFocus=document.activeElement;
+  openChapter(level.chapters[0]);
 }
 
 function openTask() {
@@ -1169,7 +1197,7 @@ function openTask() {
   $("puzzlePanel").hidden=false;
   $("game").classList.add("puzzling");
   $("puzzlePanel").scrollTop=0;
-  $("taskIndex").textContent="LEVEL "+levelNumber(completed)+" / 05";
+  $("taskIndex").textContent="Level "+(completed+1);
   $("taskName").textContent=task.name;
   releaseTask=mountTask(task,()=>session===taskSession,finishLevel,{T:THREE,renderer,dispose:disposeObjectTree});
 }
@@ -1184,12 +1212,12 @@ function openJournal() {
     const row = document.createElement("div");
     row.className = "journal-row";
     const name = document.createElement("span");
-    name.textContent = levelNumber(i) + " · " + level.name;
+    name.textContent = levelLabel(i);
     const state = document.createElement("strong");
-    state.textContent = i < completed ? "CLEARED" : i > completed ? "LOCKED" : "CURRENT";
+    state.textContent = i < earned() ? "CLEARED" : i > earned() ? "LOCKED" : "CURRENT";
     row.append(name,state);
     content.append(row);
-    if (i < completed && !trainingMode) {
+    if (canOpenChapter(level.chapters[0],earned()) && !trainingMode) {
       if(!practice) {
         const replay=document.createElement("button");
         replay.className="replay";
@@ -1200,7 +1228,9 @@ function openJournal() {
       for (const id of level.chapters) {
         const read = document.createElement("button");
         read.className = "journal-story";
-        read.textContent = chapters.find(c => c.id === id).name + " →";
+        const entry=chapters.find(c=>c.id===id);
+        const seen=entry.paragraphs.filter((_,page)=>viewedPages.has(pageKey(id,page))).length;
+        read.textContent=entry.name+(seen===entry.paragraphs.length?" · Read":" · "+seen+"/"+entry.paragraphs.length+" pages")+" →";
         read.prepend(postcard(id));
         read.addEventListener("click", () => {
           $("journalPanel").hidden = true;
@@ -1214,6 +1244,7 @@ function openJournal() {
   note.className = "journal-note";
   note.textContent = trainingMode ? "Return to the plaza to read unlocked stories." : "Complete each task to read its stories and unlock the next level.";
   content.append(note);
+  updateTracks(earned(),viewedPages);
   $("journalPanel").hidden = false;
   stopRenderLoop();
   $("journalPanel").querySelector(".panel-close").focus();
@@ -1223,8 +1254,18 @@ function closePanels() {
   const wasOpen = anyPanelOpen();
   releasePuzzle();
   rewardMode = false;
+  nextPage=null;
+  currentStory=null;
+  $("intro").inert=false;
+  $("game").inert=false;
+  $("panelBody").replaceChildren();
+  $("journalContent").replaceChildren();
   for (const id of ["storyPanel","puzzlePanel","journalPanel"]) $(id).hidden = true;
   if (wasOpen) clearKeys();
+  if(menuFocus){
+    menuFocus.focus({preventScroll:true});
+    menuFocus=null;
+  }
   if (started) {
     renderer.domElement.focus({preventScroll:true});
     startRenderLoop();
@@ -1406,7 +1447,7 @@ function updatePlayer(delta) {
     const hint = current ? LEVELS[completed].name : nearest.chapter.name;
     if ($("nearbyText").textContent !== hint) $("nearbyText").textContent = hint;
   }
-  const location = trainingMode ? "INNER STRENGTH" :
+  const location = trainingMode ? levelLabel(4) :
     nearest ? $("nearbyText").textContent : "THE CITY OF CURIOSITY";
   if ($("locationName").textContent !== location) $("locationName").textContent = location;
   for (const marker of markerObjects) {
@@ -1499,13 +1540,13 @@ function setStartButtonLabel(label) {
 }
 
 const gameTiles=Array.from(document.querySelectorAll("[data-level]"));
-const gameNames=gameTiles.map(tile=>tile.querySelector("strong").textContent);
+const gameNames=gameTiles.map(tile=>tile.querySelector("small").textContent);
 
 function refreshMenu(){
   const index=completed===LEVELS.length?0:completed;
   const resume=(index===0&&stars>0)||(index===4&&clearedObstacles.size>0);
   setStartButtonLabel((completed===LEVELS.length?"Replay ":resume?"Resume ":"Play ")+gameNames[index]);
-  $("menuProgress").textContent=completed+" / "+LEVELS.length+" CLEARED";
+  updateTracks(completed,viewedPages);
   $("cityButton").hidden=completed===0||Boolean(lite);
   gameTiles.forEach((tile,i)=>{
     const current=i===completed;
@@ -1514,7 +1555,7 @@ function refreshMenu(){
     tile.disabled=locked;
     tile.setAttribute("aria-current",String(current));
     tile.querySelector(".tile-action").textContent=state;
-    tile.setAttribute("aria-label",state+" "+gameNames[i]+", level "+(i+1)+(locked?". Clear "+gameNames[i-1]+" to unlock.":""));
+    tile.setAttribute("aria-label",state+" "+gameNames[i]+", "+levelLabel(i)+(locked?". Clear "+gameNames[i-1]+" to unlock.":""));
     tile.title=locked?"Clear "+gameNames[i-1]+" to unlock":state+" "+gameNames[i];
   });
 }
@@ -1528,7 +1569,7 @@ async function beginGame(event) {
   const city=source===$("cityButton");
   const index=source?.hasAttribute("data-level")?Number(source.dataset.level):
     completed===LEVELS.length?0:completed;
-  if(!Number.isInteger(index)||index<0||index>completed||!LEVELS[index]||started)return;
+  if(!Number.isInteger(index)||index<0||index>completed||!LEVELS[index]||started||anyPanelOpen())return;
   if (startupPromise) return startupPromise;
 
   startupPromise = (async () => {
@@ -1675,6 +1716,7 @@ function bindControls() {
     }
   });
   window.addEventListener("keydown", (event) => {
+    if(!started)return;
     if(run && !anyPanelOpen() && !event.altKey && !event.ctrlKey && !event.metaKey){
       const action={KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right",
         KeyW:"start",ArrowUp:"start",KeyS:"pause",ArrowDown:"pause",Escape:"pause",Space:"jump"}[event.code];
@@ -1825,11 +1867,6 @@ function bindControls() {
   $("journalButton").addEventListener("click", openJournal);
 
   $("missionExitButton").addEventListener("click", leaveTrainingGround);
-  $("continueButton").addEventListener("click", continueStory);
-
-  document.querySelectorAll("[data-close]").forEach((element) => {
-    element.addEventListener("click", closePanels);
-  });
   document.querySelectorAll("[data-move]").forEach((button) => {
     const code = {
       forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD"
@@ -1874,11 +1911,21 @@ function showBootError(error) {
 function boot() {
   settings();
   const saved = readSavedProgress();
+  viewedPages=saved.viewedPages;
+  updateTracks=makeTrackers(readFromMenu);
   completed = saved.completed;
   stars = saved.stars;
   clearedObstacles = saved.clearedObstacles || new Set();
   trainingMode = false;
 
+  $("continueButton").addEventListener("click", continueStory);
+
+  document.querySelectorAll("[data-close]").forEach((element) => {
+    element.addEventListener("click", closePanels);
+  });
+  window.addEventListener("keydown",event=>{
+    if(!started && event.code==="Escape" && !$("storyPanel").hidden)closePanels();
+  });
   // Only a deliberate game or city launch can request WebGL.
   $("startButton").addEventListener("click", beginGame);
   $("cityButton").addEventListener("click",beginGame);

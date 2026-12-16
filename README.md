@@ -7,21 +7,25 @@ Explore a 3D city, solve five challenges in sequence and unlock seven stories ab
 
 Choose **Play** on the opening page to jump straight into the current game. The five covers show which challenges are available. **Replay** opens any cleared game without changing your saved progress. The **Games** button returns to this menu. After the first level you can also choose **Explore city** to walk around and visit locations.
 
+### Your journey
+
+Win a game to open its stories and unlock the next game. The photo moves from Start to the latest completed level. The ring fills as you view that level's pages. The tracker counts each story once, after you view every page. Select a completed level on the tracker to read it again without replaying the game.
+
 ### Level guide
 
 | Level | Task | Stories earned |
 | --- | --- | --- |
-| 01 | Run the Skyway, collect twelve stars and jump over gold bars | The Beginning |
-| 02 | Match three pairs, then six. Each deck has one two-second scan | The Academy and The Curiosity Centre |
-| 03 | Power the 3×3 circuit and the branching 4×4 board. Gold contacts stay fixed | Research & Innovation and the project collection |
-| 04 | Repeat three notes, then four. Reverse five notes and decide how to handle a flawed prototype | The Heritage Archives and The Principles Archive |
-| 05 | Clear four waves of robots in Pulse Arena | My Future Ambitions |
+| 1 · The Beginning | Run the Skyway, collect twelve stars and jump over gold bars | The Beginning |
+| 2 · The Academy | Match three pairs, then six. Each deck has one two-second scan | The Academy and The Curiosity Centre |
+| 3 · Research & Innovation | Power the 3×3 circuit and the branching 4×4 board. Gold contacts stay fixed | Research & Innovation and the project collection |
+| 4 · The Archive | Repeat three notes, then four. Reverse five notes and decide how to handle a flawed prototype | The Heritage Archives and The Principles Archive |
+| 5 · Inner Strength | Clear four waves of robots in Pulse Arena | My Future Ambitions |
 
-Turn the illustrated pages with topic tabs, arrows or a swipe. The button at the bottom takes you to the next story or level. Use the journal to read earned stories and replay any cleared challenge. Practice runs leave your original progress intact.
+Turn the illustrated pages with topic tabs, arrows or a swipe. The bottom button moves through each page and story, then starts the next game after a win. Use the journal to read earned stories and replay any cleared challenge. Practice runs leave your original progress intact.
 
 The moon and sun switch the interface and the city lighting. The default follows the device's color preference. Sound is optional and starts off. Theme, sound and the arena best score are saved locally.
 
-Each browser saves completed tasks, completed Skyway sectors and cleared robots under `pranav-experience-levels-v1`. The older free-exploration save is left untouched. Puzzles restart when closed.
+Each browser saves completed tasks, completed Skyway sectors, cleared robots and viewed pages under `pranav-experience-levels-v1`. Previous wins still count. Earlier versions did not record which pages you viewed. Puzzles restart when closed.
 
 ### Skyway controls
 

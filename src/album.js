@@ -93,7 +93,7 @@ export function postcard(id) {
   return canvas;
 }
 
-export function showPages(body,chapter,createProjectCards) {
+export function showPages(body,chapter,createProjectCards,onView) {
   const node=(tag,cls,text="")=>{
     const n=document.createElement(tag); n.className=cls;n.textContent=text;return n;
   };
@@ -125,6 +125,7 @@ export function showPages(body,chapter,createProjectCards) {
     previous.disabled = i===0;
     next.disabled = i===pageButtons.length-1;
     strip.scrollLeft=pageButtons[i].offsetLeft-18;
+    onView(i,pageButtons.length);
   }
   previous.onclick=()=>show(current-1);
   next.onclick=()=>show(current+1);
@@ -142,4 +143,9 @@ export function showPages(body,chapter,createProjectCards) {
     createProjectCards(drawer);
     body.append(drawer);
   }
+  return ()=>{
+    if(current===pageButtons.length-1)return false;
+    show(current+1);
+    return true;
+  };
 }

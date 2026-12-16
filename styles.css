@@ -605,3 +605,146 @@ h1{font:500 clamp(40px,min(5vw,10vh),72px)/1.07 var(--display);letter-spacing:-.
   .tile-body strong{font-size:14px}
   .tile-body{padding-inline:8px}
 }
+
+/* The photo rests at Start until the first game is won. Each of the five
+   segments lines up with a story a player can revisit from the menu. */
+.journey-band{
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
+  gap:clamp(22px,5vw,80px);padding:15px clamp(16px,2.3vw,34px);
+  background:var(--surface);border:1px solid var(--edge);border-radius:16px;
+  margin:0 0 clamp(17px,2.8vh,32px)
+}
+.journey-summary{display:grid;gap:3px;min-width:146px}
+.journey-summary h2{font:680 clamp(18px,1.6vw,23px)/1.15 var(--display);letter-spacing:-.04em;margin:0 0 3px}
+#menuProgress,#readProgress{font:650 13px/1.35 var(--sans);letter-spacing:0;color:var(--deep);font-variant-numeric:tabular-nums}
+#readProgress{color:var(--copy);font-weight:500}
+#trackHint{color:var(--copy);font-size:13px}
+.journey-track{
+  --pin:26px;--face:43px;--pos:0%;--rail:var(--edge);--accent:#227663;
+  --stop-bg:var(--paper);--line-y:calc(var(--face) / 2);
+  padding:0 25px;min-width:0
+}
+[data-theme=dark] .journey-track{--accent:#7ce9d2;--rail:#48637d}
+.journey-track[data-completed="1"]{--pos:20%}
+.journey-track[data-completed="2"]{--pos:40%}
+.journey-track[data-completed="3"]{--pos:60%}
+.journey-track[data-completed="4"]{--pos:80%}
+.journey-track[data-completed="5"]{--pos:100%}
+.journey-path{position:relative;width:100%}
+.journey-path:before,.journey-path:after{
+  content:"";position:absolute;top:calc(var(--line-y) - 2px);left:0;height:4px;width:100%;border-radius:99px;background:var(--rail)
+}
+.journey-path:after{background:var(--accent);width:var(--pos);transition:width .7s cubic-bezier(.2,.74,.25,1)}
+.journey-stops{--hit:44px;margin-inline:calc(var(--hit) / -2);display:flex;position:relative;z-index:1;justify-content:space-between;height:calc(var(--face) + 23px)}
+.journey-stop{
+  position:relative;width:var(--hit);min-width:0;overflow:visible;display:flex;align-items:center;
+  flex-direction:column;background:none;border:0;padding:0;color:var(--copy);opacity:1
+}
+.journey-stop:disabled{cursor:default}
+.journey-pin{
+  margin-top:calc((var(--face) - var(--pin)) / 2);flex:none;
+  border:2px solid var(--rail);background:var(--stop-bg);border-radius:50%;
+  height:var(--pin);width:var(--pin);display:grid;place-items:center;
+  font:700 12px/1 var(--display);box-shadow:0 0 0 3px var(--surface)
+}
+.journey-stop[data-state=next] .journey-pin{border-color:var(--accent);color:var(--deep)}
+.journey-stop:is(:first-child,[data-state=won]) .journey-pin,.journey-check{
+  background:var(--accent);color:var(--paper);border-color:var(--accent)
+}
+.journey-label{position:absolute;top:calc(var(--face) + 4px);white-space:nowrap;font:600 12px/1.2 var(--display)}
+.journey-stop[data-state=won] .journey-label{color:var(--deep)}
+button.journey-stop[data-state=won] .journey-label{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--accent)}
+button.journey-stop:enabled:after{content:"";position:absolute;inset:0;border-radius:12px}
+button.journey-stop:enabled:hover:after{background:#63ae9a26}
+button.journey-stop:focus-visible{outline:0}
+button.journey-stop:focus-visible:after{outline:2px solid var(--accent)}
+.journey-marker{
+  position:absolute;z-index:2;left:var(--pos);top:0;transform:translateX(-50%);background:var(--surface);
+  width:var(--face);height:var(--face);border-radius:50%;box-shadow:0 2px 8px #0b29312b;
+  transition:left .7s cubic-bezier(.2,.74,.25,1);pointer-events:none
+}
+.journey-face{display:block;position:absolute;inset:3px;border:1px solid var(--paper);object-fit:cover;object-position:48% 79%;border-radius:50%;width:calc(100% - 6px);height:calc(100% - 6px)}
+.journey-marker svg{width:100%;height:100%;position:absolute;inset:0;transform:rotate(-90deg);stroke:var(--accent);stroke-linecap:round}
+.journey-marker circle{transition:stroke-dashoffset .35s ease-out}
+.journey-check{position:absolute;right:-3px;bottom:0;border:2px solid var(--paper);border-radius:50%;display:grid;place-items:center;font:bold 10px/1 var(--display);height:17px;width:17px}
+.journey-track[data-completed="0"] .journey-check{display:none}
+#storyTrack,#journalTrack{--face:37px;--pin:22px;--stop-bg:var(--surface);margin:14px 0 12px;border-bottom:1px solid var(--line);padding-bottom:10px}
+#storyTrack .journey-label,#journalTrack .journey-label{font-size:11px}
+#panelIndex,#journalProgress{font:700 13px/1.3 var(--display);color:var(--deep);letter-spacing:.01em;margin-right:38px;min-height:18px}
+.story-caption{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#panelCategory{margin:0;line-height:1.45}
+#storyProgress{flex:none;color:var(--copy);font-size:11px;font-weight:600}
+#storyPanel .panel-footer{margin-top:14px;padding-top:13px}
+#storyPanel .panel-close,#journalPanel .panel-close{border-radius:50%}
+#journalButton{display:flex;gap:6px;align-items:center;justify-content:center;width:auto;min-width:65px;border-radius:30px;padding:3px 9px 3px 4px;font:700 12px var(--display)}
+#journalButton img{border-radius:50%;object-fit:cover;object-position:48% 79%}
+#intro .tile-body small{display:block}
+#intro .tile-body strong{font-size:clamp(14px,1.2vw,19px);line-height:1.18;text-wrap:balance}
+#intro .tile-index{font-size:11px;letter-spacing:0}
+#intro{gap:clamp(15px,2.5vh,28px)}
+#intro .intro-hero{min-height:clamp(254px,37vh,460px)}
+#intro h1{font-size:clamp(35px,min(4.4vw,6.4vh),72px);max-width:14.8em;margin:12px 0}
+#intro .intro-hero .portrait{width:min(23vw,30vh,330px)}
+#intro .intro-actions{margin-top:15px}
+@media(min-width:801px) and (max-height:740px){
+  #intro{gap:13px;padding-bottom:14px}
+  #intro .intro-hero{min-height:0}
+  #intro .intro-art{min-height:0}
+  #intro h1{font-size:clamp(28px,min(4vw,5.7vh),42px);margin:7px 0}
+  #intro .intro-copy{font-size:14px;line-height:1.4}
+  #intro .intro-actions{margin-top:11px}
+  #intro .intro-nav{height:47px}
+  #intro .journey-band{margin-bottom:14px;padding-block:9px}
+  #intro .journey-track{--face:36px;--pin:23px}
+  #intro .menu-heading{margin-bottom:9px}
+  #intro .level-tile canvas{height:clamp(65px,12vh,90px)}
+  #intro .tile-body{padding:9px}
+  #intro .tile-body strong{font-size:clamp(13px,1.18vw,17px)}
+  #startButton{min-height:43px;padding-block:10px}
+}
+@media(min-width:601px) and (max-width:800px){
+  #intro .intro-hero{min-height:0}
+  #intro .tile-body{padding-top:8px}
+  #intro .tile-index{display:block;margin-bottom:3px}
+  #intro .tile-body small{margin-top:2px}
+}
+@media(max-width:720px){
+  .journey-band{grid-template-columns:1fr;gap:11px;margin-bottom:19px;padding:13px 11px}
+  .journey-summary{grid-template-columns:1fr 1fr;align-items:center;gap:3px 8px}
+  .journey-summary h2{display:none}
+  #menuProgress,#readProgress{font-size:12px;white-space:nowrap}
+  #readProgress{text-align:right}
+  .journey-track,#storyTrack,#journalTrack{--face:34px;--pin:21px;padding-inline:21px}
+  .journey-label,#storyTrack .journey-label,#journalTrack .journey-label{font-size:10px}
+  .journey-pin{font-size:10px;box-shadow:0 0 0 2px var(--surface)}
+  .journey-check{width:14px;height:14px;font-size:8px}
+  .journey-stops{height:calc(var(--face) + 19px)}
+  .menu-heading{align-items:baseline;gap:7px;flex-wrap:wrap}
+  #trackHint{font-size:12px}
+  #journalPanel .journal-card{padding:22px 16px}
+  #journalPanel .journal-row{flex-wrap:wrap}
+  #journalPanel .journal-row span{flex:1;min-width:100px}
+  #panelCategory{font-size:8px;letter-spacing:.08em}
+  #storyProgress{font-size:10px}
+  #storyPanel .panel-card{padding:18px 15px}
+  #journalButton{gap:4px;font-size:11px;min-width:56px;padding-right:6px}
+  #journalButton img{height:22px;width:22px}
+}
+@media(max-width:600px){
+  #intro .intro-hero{min-height:0;margin:6px 0}
+  #intro .intro-copy{display:none}
+  #intro h1{font-size:clamp(28px,7.5vw,40px);margin:0}
+  #intro .intro-actions{margin-top:13px}
+  #intro .tile-index{font-size:10px;padding:3px 5px}
+  #intro .tile-body strong{font-size:clamp(14px,4vw,17px)}
+  #intro .level-tile{min-height:70px}
+  #intro .level-tile canvas{min-height:70px}
+  #intro .tile-body{padding:8px 7px 8px 11px}
+  #intro .menu-heading{display:grid;gap:4px;margin-bottom:10px}
+}
+@media(max-width:365px){
+  #menuProgress,#readProgress{font-size:11px}
+  .journey-label,#storyTrack .journey-label,#journalTrack .journey-label{font-size:9px}
+  .journey-track,#storyTrack,#journalTrack{padding-inline:17px}
+  #intro .game-list .tile-action{font-size:9px}
+}

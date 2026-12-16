@@ -1,7 +1,8 @@
+import {chapters} from "./content.js";
 import {completedTrial, SECTIONS} from "./trials.js?v=8";
 export const MAX_PROGRESS_PAYLOAD_LENGTH = 8192;
 export const LEVELS = [
-  { id: "trail", name: "A curious beginning", location: "beginning", chapters: ["beginning"],
+  { id: "trail", name: "The Beginning", location: "beginning", chapters: ["beginning"],
     instruction: "Run the Skyway and collect twelve stars in three sectors." },
   { id: "memory", name: "The Academy", location: "academy", chapters: ["academy", "curiosity"],
     instruction: "Visit the Academy and match two decks of celestial cards." },
@@ -39,7 +40,34 @@ export const INNER_OBSTACLES = Object.freeze([
 export const INNER_OBSTACLE_IDS = Object.freeze(INNER_OBSTACLES.map((item) => item.id));
 
 export function canOpenChapter(id, completed) {
+  if (!Number.isInteger(completed) || completed < 1 || completed > LEVELS.length) return false;
   return LEVELS.slice(0, completed).some(level => level.chapters.includes(id));
+}
+
+export function pageKey(id, index) {
+  return id + "/" + index;
+}
+
+const storyPages = new Map(chapters.map(chapter=>[
+  chapter.id, chapter.paragraphs.map((_,i)=>pageKey(chapter.id,i))
+]));
+
+// Only pages from earned chapters count. Reading cannot award a game.
+export function readingProgress(completed, viewed) {
+  let read=0;
+  const levels=LEVELS.map(level=>{
+    let seen=0, total=0;
+    for (const id of level.chapters) {
+      const keys=storyPages.get(id);
+      total+=keys.length;
+      if(!canOpenChapter(id,completed))continue;
+      const count=keys.filter(key=>viewed.has(key)).length;
+      seen+=count;
+      if(count===keys.length)read++;
+    }
+    return {seen,total,finished:seen===total};
+  });
+  return {read,levels};
 }
 
 export function canEnterTrainingGround(completed) {
@@ -64,7 +92,12 @@ export function normaliseProgress(saved) {
   const clearedObstacles = new Set(targets.filter(id => INNER_OBSTACLE_IDS.includes(id)));
   if (completed >= 4) completed = clearedObstacles.size === INNER_OBSTACLE_IDS.length ? 5 : 4;
   const stars = Number.isInteger(saved?.stars) && saved.stars >= 0 && saved.stars < STAR_COUNT ? saved.stars : 0;
-  return { completed, stars: completed ? STAR_COUNT : stars, clearedObstacles };
+  const storedPages=new Set(Array.isArray(saved?.viewedPages)?saved.viewedPages:[]);
+  const viewedPages=new Set();
+  for(const [id,keys] of storyPages){
+    if(canOpenChapter(id,completed))for(const key of keys)if(storedPages.has(key))viewedPages.add(key);
+  }
+  return { completed, stars: completed ? STAR_COUNT : stars, clearedObstacles, viewedPages };
 }
 
 export function parseProgressPayload(raw) {
