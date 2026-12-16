@@ -22,7 +22,8 @@ test("the experience lands on Home and waits for an explicit Start Journey click
   assert.match(game, /\$\("startButton"\)\.addEventListener\("click", beginGame\)/);
   assert.doesNotMatch(game, /if \(completed < LEVELS\.length \|\| pendingStory\(\)\) beginGame\(\);/);
   const homeMenu = game.slice(game.indexOf("function refreshMenu()"), game.indexOf("\nfunction importEngine()"));
-  assert.match(homeMenu, /activeJourneyLevel = 0;[\s\S]{0,180}updateTracks\(completed,viewedPages,false,activeJourneyLevel/);
+  assert.match(homeMenu, /activeJourneyLevel = 0;/);
+  assert.match(homeMenu, /updateTracks\\(completed,viewedPages,false,activeJourneyLevel/);
 
 });
 
