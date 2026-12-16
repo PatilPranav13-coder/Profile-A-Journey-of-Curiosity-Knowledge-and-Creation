@@ -774,10 +774,10 @@ button.journey-stop:focus-visible:after{outline:2px solid var(--accent)}
 .journey-path{position:relative;display:flex;align-items:stretch;width:100%;height:calc(var(--row)*5);min-height:calc(var(--row)*5)}
 .journey-path:before,.journey-path:after{
   content:"";position:absolute;left:21px;top:36px;width:3px;border-radius:99px;
-  background:var(--edge,#d9ddd4);height:calc(var(--row)*4)
+  background:var(--edge,#d9ddd4);width:3px;height:calc(var(--row)*4)
 }
 .journey-path:after{top:calc(var(--row)/2);height:calc(var(--active-index)*var(--row));
-  background:var(--accent);transition:height .7s cubic-bezier(.2,.74,.25,1)}
+  background:var(--accent);width:3px;transition:height .7s cubic-bezier(.2,.74,.25,1)}
 .journey-stops{position:relative;z-index:1;display:flex;flex-direction:column;
   justify-content:flex-start;gap:0;width:100%;height:calc(var(--row)*5);margin:0;padding:0}
 .journey-stop{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);
