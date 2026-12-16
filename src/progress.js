@@ -2,15 +2,15 @@ import {chapters} from "./content.js";
 import {completedTrial, SECTIONS} from "./trials.js?v=8";
 export const MAX_PROGRESS_PAYLOAD_LENGTH = 8192;
 export const LEVELS = [
-  { id: "trail", name: "The Beginning", location: "beginning", chapters: ["beginning"],
+  { id: "trail", name: "The Beginning", game: "Skyway", location: "beginning", chapters: ["beginning"],
     instruction: "Run the Skyway and collect twelve stars in three sectors." },
-  { id: "memory", name: "The Academy", location: "academy", chapters: ["academy", "curiosity"],
+  { id: "memory", name: "The Academy", game: "Orbit Match", location: "academy", chapters: ["academy", "curiosity"],
     instruction: "Visit the Academy and match two decks of celestial cards." },
-  { id: "build", name: "Research & Innovation", location: "research", chapters: ["research"],
+  { id: "build", name: "Research & Innovation", game: "Power Grid", location: "research", chapters: ["research"],
     instruction: "Visit Research & Innovation and power two circuit boards." },
-  { id: "reflection", name: "The Archive", location: "archive", chapters: ["heritage", "values"],
+  { id: "reflection", name: "The Archive", game: "Echo Chamber", location: "archive", chapters: ["heritage", "values"],
     instruction: "At the pool, play three melodies and solve the inscription." },
-  { id: "strength", name: "Inner Strength", location: "inner-strength", chapters: ["future"],
+  { id: "strength", name: "Inner Strength", game: "Pulse Arena", location: "inner-strength", chapters: ["future"],
     instruction: "Enter Pulse Arena and clear four waves of robots." }
 ];
 export const STAR_COUNT = SECTIONS;
