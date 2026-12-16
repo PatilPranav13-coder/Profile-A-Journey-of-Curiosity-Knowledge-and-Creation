@@ -1,4 +1,4 @@
-import {BOARDS, PAIRS, ECHO_LENGTHS, rotateTile, traceCircuit, scramble} from "./trials.js?v=8";
+import {BOARDS, PAIRS, ECHO_LENGTHS, rotateTile, traceCircuit, scramble} from "./trials.js?v=9";
 import {bodies,voices} from "./art.js?v=8";
 import {boardView} from "./boards.js?v=8";
 
