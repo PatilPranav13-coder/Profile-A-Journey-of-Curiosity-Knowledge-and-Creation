@@ -4,7 +4,7 @@ import { configureSurfaces, finish, bevel } from "./surfaces.js?v=7";
 import { promenade, nightGlow, poolDetails } from "./town.js?v=7";
 import { showPages, postcard } from "./album.js?v=10";
 import { mountTask, chime } from "./challenges.js?v=10";
-import { skyRun } from "./skyway.js?v=10";
+import { skyRun } from "./skyway.js?v=11";
 import { createArcade } from "./arcade.js?v=8";
 
 let THREE,animatePool;
@@ -13,7 +13,7 @@ import { chapters, projects } from "./content.js?v=13";
 import {
   LEVELS, STAR_COUNT, INNER_OBSTACLES, advance,
   parseProgressPayload, normaliseProgress, canOpenChapter, canEnterTrainingGround, pageKey
-} from "./progress.js?v=13";
+} from "./progress.js?v=14";
 import { createSky, detailPavilion, dressExplorer } from "./scenery.js?v=7";
 import { shouldRunRenderLoop } from "./runtime.js";
 import { getTrustedProjectUrl, getTrustedProjectPageUrl } from "./security.js?v=13";

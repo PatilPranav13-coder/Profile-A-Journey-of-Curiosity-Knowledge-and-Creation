@@ -6,9 +6,9 @@ import {
   normaliseProgress, parseProgressPayload, canOpenChapter, canEnterTrainingGround
 } from "../src/progress.js";
 
-import {CIRCUIT, BOARDS, scramble, rotateTile, traceCircuit, buildRoute, jumpHeight, gateResult, validGrid, skywayActiveState} from "../src/trials.js";
+import {CIRCUIT, BOARDS, SECTIONS, PER_SECTION, ROUTE_LENGTH, scramble, rotateTile, traceCircuit, buildRoute, jumpHeight, gateResult, validGrid, skywayActiveState} from "../src/trials.js";
 const tasks = LEVELS.map(l => l.id);
-const solutions = [3, [3,6], BOARDS.map(b=>b.target), {choice:"integrity",rounds:[3,4,5]}, INNER_OBSTACLE_IDS.length];
+const solutions = [SECTIONS, [3,6], BOARDS.map(b=>b.target), {choice:"integrity",rounds:[3,4,5]}, INNER_OBSTACLE_IDS.length];
 const wrong = [2, 1, 3, "speed", 19];
 
 test("five sequential tasks cover all seven stories exactly once", () => {
@@ -52,8 +52,8 @@ test("legacy visits and reflection flags cannot bypass tasks", () => {
 });
 
 test("a partial star trail can resume", () => {
-  for (const stars of [0, 1, 2]) assert.equal(normaliseProgress({ stars }).stars, stars);
-  for (const stars of [null,3,4,-1,1.5,"2"]) assert.equal(normaliseProgress({ stars }).stars, 0);
+  for (const stars of [0,1,2,3,4]) assert.equal(normaliseProgress({ stars }).stars, stars);
+  for (const stars of [null,5,6,-1,1.5,"2"]) assert.equal(normaliseProgress({ stars }).stars, 0);
 });
 
 test("malformed and oversized data never unlock a level", () => {
@@ -105,11 +105,15 @@ test("circuit requires both terminals and all nine connected tiles",()=>{
 });
 
 
-test("both Skyway layouts have achievable jumps, lanes and sector boundaries",()=>{
-  for (const value of [0,.75]){
+test("the extended Skyway has five sectors, twenty gates and achievable jump/lane patterns",()=>{
+  assert.equal(SECTIONS,5);
+  assert.equal(PER_SECTION,4);
+  assert.equal(ROUTE_LENGTH,20);
+  for (const value of [0,.75]) {
     const gates=buildRoute(()=>value);
-    assert.equal(gates.length,12);
-    assert.equal(gates.filter(g=>g.high).length,6);
+    assert.equal(gates.length,20);
+    assert.equal(gates.filter(g=>g.high).length,10);
+    assert.equal(gates.at(-1).distance,280);
     gates.forEach(({lane,high,distance},i)=>{
       assert.ok(Math.abs(lane)<=1);
       assert.equal(distance,(i+1)*14);
@@ -117,7 +121,20 @@ test("both Skyway layouts have achievable jumps, lanes and sector boundaries",()
       assert.equal(gateResult(gates[i],lane*2.5,jumpHeight(.5)),"clear");
       assert.equal(gateResult(gates[i],lane*2.5+2.5,2),"lane");
     });
+    for(let sector=0;sector<SECTIONS;sector++){
+      const section=gates.slice(sector*PER_SECTION,(sector+1)*PER_SECTION);
+      assert.equal(section.length,4);
+      assert.ok(section.some(g=>g.high),"Every sector should include a jump gate.");
+    }
   }
+});
+
+test("Skyway checkpoint progression banks five sectors before awarding Level 1",()=>{
+  assert.equal(SECTIONS,5);
+  assert.equal(ROUTE_LENGTH/PER_SECTION,5);
+  assert.equal(advance(0,"trail",3),0);
+  assert.equal(advance(0,"trail",4),0);
+  assert.equal(advance(0,"trail",5),1);
 });
 
 test("circuits start broken, respect locks and reject open branches",()=>{

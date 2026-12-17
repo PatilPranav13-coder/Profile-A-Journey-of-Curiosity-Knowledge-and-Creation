@@ -1,5 +1,7 @@
-// The five tasks keep their original save identifiers. A star is now a section.
-export const SECTIONS=3, PER_SECTION=4;
+// The five tasks keep their original save identifiers. Skyway now has five
+// sectors of four gates each, extending the course from 12 to 20 stars.
+export const SECTIONS=5, PER_SECTION=4;
+export const ROUTE_LENGTH=SECTIONS*PER_SECTION;
 export const PAIRS=[3,6], ECHO_LENGTHS=[3,4,5];
 
 // Start and pause are commands, not a toggle. A pause command must never
@@ -12,11 +14,19 @@ export function skywayActiveState(active, action) {
 
 export function buildRoute(random=Math.random) {
   const mirror=random()<.5 ? -1 : 1;
-  return [
+  const layout = [
+    // Sector 1: introduces lane changes and the first jump.
     [0,false],[-1,false],[0,true],[1,false],
-    [0,true],[-1,false],[1,true],[0,false],
-    [1,true],[-1,true],[0,false],[1,true]
-  ].map(([lane,high],i)=>({lane:lane*mirror,high,distance:14*(i+1)}));
+    // Sector 2: two elevated stars, with time to recover between them.
+    [0,true],[-1,false],[0,false],[1,true],
+    // Sector 3: alternates between a clear lane and jump gates.
+    [0,false],[-1,true],[0,false],[1,true],
+    // Sector 4: changes direction while retaining one-lane moves.
+    [0,true],[1,false],[0,true],[-1,false],
+    // Sector 5: a final, slightly more demanding sequence.
+    [0,true],[1,false],[0,true],[1,true]
+  ];
+  return layout.map(([lane,high],i)=>({lane:lane*mirror,high,distance:14*(i+1)}));
 }
 export function jumpHeight(t) {
   return Math.max(0,8.65*t-8.65*t*t);

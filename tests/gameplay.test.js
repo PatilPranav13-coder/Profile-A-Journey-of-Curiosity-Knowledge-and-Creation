@@ -32,16 +32,16 @@ test("the changed game modules use fresh cache keys together", async () => {
   const skyway = await read("../src/skyway.js");
   const challenges = await read("../src/challenges.js");
   const progress = await read("../src/progress.js");
-  assert.match(html, /src\/game\.js\?v=17/);
+  assert.match(html, /src\/game\.js\?v=18/);
   assert.match(game, /tracker\.js\?v=13/);
   assert.match(game, /journey-session\.js\?v=1/);
   assert.match(game, /finale\.js\?v=1/);
   assert.match(game, /challenges\.js\?v=10/);
-  assert.match(game, /skyway\.js\?v=10/);
-  assert.match(tracker, /progress\.js\?v=13/);
-  assert.match(skyway, /trials\.js\?v=9/);
+  assert.match(game, /skyway\.js\?v=11/);
+  assert.match(tracker, /progress\.js\?v=14/);
+  assert.match(skyway, /trials\.js\?v=10/);
   assert.match(challenges, /trials\.js\?v=9/);
-  assert.match(progress, /trials\.js\?v=9/);
+  assert.match(progress, /trials\.js\?v=10/);
 });
 
 

@@ -1,7 +1,7 @@
 import { createStars } from "./scenery.js?v=7";
 import { finish,halo,contact } from "./surfaces.js?v=7";
 import { chime } from "./challenges.js?v=9";
-import { buildRoute, gateResult, jumpHeight, PER_SECTION, skywayActiveState } from "./trials.js?v=9";
+import { buildRoute, gateResult, jumpHeight, PER_SECTION, SECTIONS, skywayActiveState } from "./trials.js?v=10";
 
 const $=id=>document.getElementById(id);
 
@@ -13,7 +13,7 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
     airborne=2,flying=0,streak=0,score=0,active=false,easy=false,misses=0,burst=-1;
   const hud=$("runHud"),start=$("runStart"),cue=$("runCue"),jump=$("runJump");
   function refresh(){
-    $("runStage").textContent="SECTOR 0"+(1+Math.floor(index/PER_SECTION))+" / 03";
+    $("runStage").textContent="SECTOR 0"+(1+Math.floor(index/PER_SECTION))+" / 0"+SECTIONS;
     $("runTally").textContent=(index%PER_SECTION)+" / 4 STARS";
     $("runScore").textContent=score+" PTS  ·  "+streak+" STREAK";
     start.textContent=active?"Pause":travel>0?"Resume":"Start run";
@@ -50,7 +50,7 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
   function tick(dt){
     elapsed+=dt;
     const gate=route[index];
-    const speed=(8.3+1.32*Math.floor(index/PER_SECTION))*(easy?.66:1);
+    const speed=(8.3+.66*Math.floor(index/PER_SECTION))*(easy?.66:1);
     if(active){
       travel+=speed*dt;
       airborne+=dt*(easy?.76:1);
@@ -93,7 +93,7 @@ export function skyRun(T,renderer,avatar,checkpoint,bank,dispose){
     else renderer.sky(route,state);
     if(burst>=.56)burst=-1;
   }
-  $("runHelp").textContent="Catch the gold stars. Change lanes and jump over gold bars.";
+  $("runHelp").textContent="Collect 20 gold stars across five sectors. Change lanes and jump over gold bars.";
   refresh();
   return {act,pause,tick,dispose(){view?.dispose();}};
 }
@@ -164,12 +164,12 @@ function skyView(T,renderer,avatar,route,checkpoint,dispose){
   for(const side of [-1,1]){
     bar(4*side,.012,mid,.41,.22,length,ink);
     bar(3.87*side,.135,mid,.11,.04,length,aqua);
-    for(let i=0;i<48;i++){
+    for(let i=0;i<80;i++){
       const z=7-i*4;
       posts.push([side*4.04,.28,z,.26,.73,.37]);
       lights.push([side*4.04,.69,z,.24,.135,.32,0x74fff1]);
     }
-    for(let i=0;i<27;i++){
+    for(let i=0;i<37;i++){
       const z=8-i*8.4+side*1.31;
       const x=side*(12+5*Math.sin(i*4.1)+i%4*3);
       const y=-3+Math.sin(i*2.1+side)*3;
@@ -187,7 +187,7 @@ function skyView(T,renderer,avatar,route,checkpoint,dispose){
         halo(T,stage,x,y+4.3,z,0xffc96e,5,.47);
       }
     }
-    for(let i=0;i<105;i++){
+    for(let i=0;i<150;i++){
       puffs.push([side*(6+Math.abs(Math.sin(i*.93))*30),-8+(i%7)*.52,12-i*2.04,7+i%4,2.33,5,0xffffff,i]);
     }
   }

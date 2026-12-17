@@ -1,9 +1,9 @@
 import {chapters} from "./content.js";
-import {completedTrial, SECTIONS} from "./trials.js?v=9";
+import {completedTrial, SECTIONS} from "./trials.js?v=10";
 export const MAX_PROGRESS_PAYLOAD_LENGTH = 8192;
 export const LEVELS = [
   { id: "trail", name: "The Beginning", game: "Skyway", location: "beginning", chapters: ["beginning"],
-    instruction: "Run the Skyway and collect twelve stars in three sectors." },
+    instruction: "Run the extended Skyway and collect twenty stars across five sectors." },
   { id: "memory", name: "The Academy", game: "Orbit Match", location: "academy", chapters: ["academy", "curiosity"],
     instruction: "Visit the Academy and match two decks of celestial cards." },
   { id: "build", name: "Research & Innovation", game: "Power Grid", location: "research", chapters: ["research"],
